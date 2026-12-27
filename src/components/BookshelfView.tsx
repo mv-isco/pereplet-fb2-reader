@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   BookOpen,
+  Download,
   Plus,
   Search,
   Sparkles,
@@ -18,6 +19,8 @@ interface BookshelfViewProps {
   isImporting: boolean;
   theme: ThemeId;
   sortBy: BookshelfSort;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
   onChangeTheme: (theme: ThemeId) => void;
   onChangeSort: (sort: BookshelfSort) => void;
   onSelectBook: (bookId: string) => void;
@@ -40,6 +43,8 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
   isImporting,
   theme,
   sortBy,
+  canInstallPwa,
+  onInstallPwa,
   onChangeTheme,
   onChangeSort,
   onSelectBook,
@@ -144,6 +149,18 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                 );
               })}
             </div>
+
+            {canInstallPwa && onInstallPwa && (
+              <button
+                type="button"
+                onClick={onInstallPwa}
+                title="Установить читалку как отдельную программу"
+                className="inline-flex items-center gap-2 rounded-xl border border-paper-borderStrong bg-paper-panel px-3.5 py-2.5 text-sm font-medium text-paper-text shadow-warm transition-colors hover:bg-paper-hover"
+              >
+                <Download className="h-4 w-4 text-paper-accent" />
+                <span className="hidden sm:inline">Установить</span>
+              </button>
+            )}
 
             <button
               type="button"

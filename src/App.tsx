@@ -31,6 +31,11 @@ import { PaperTexture } from './components/PaperTexture';
 import { BookshelfView } from './components/BookshelfView';
 import { ReaderView } from './components/ReaderView';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<ReaderSettings>(() => {
     const loaded = loadReaderSettings();
@@ -49,6 +54,32 @@ export const App: React.FC = () => {
     content: BookContent;
   } | null>(null);
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
+
+  // Установка PWA в один клик
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = useCallback(async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  }, [installPrompt]);
 
   // Глобальный Drag-and-Drop
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -160,7 +191,7 @@ export const App: React.FC = () => {
     setIsImporting(true);
     setErrorMessage(null);
     try {
-      const resp = await fetch('/sample.fb2');
+      const resp = await fetch(`${import.meta.env.BASE_URL}sample.fb2`);
       if (!resp.ok) {
         throw new Error('Не удалось загрузить демонстрационную книгу.');
       }
@@ -309,6 +340,8 @@ export const App: React.FC = () => {
           isImporting={isImporting}
           theme={settings.theme}
           sortBy={sortBy}
+          canInstallPwa={Boolean(installPrompt)}
+          onInstallPwa={handleInstallPwa}
           onChangeTheme={handleChangeTheme}
           onChangeSort={handleChangeSort}
           onSelectBook={openBookById}

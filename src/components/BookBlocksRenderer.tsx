@@ -1,11 +1,16 @@
 import React from 'react';
-import { BookBlock, InlineNode } from '../types/book';
+import { MessageSquare } from 'lucide-react';
+import { BookBlock, HighlightItem, InlineNode } from '../types/book';
+import { hyphenateRussianText, stripSoftHyphens } from '../lib/ruHyphenator';
 
 interface InlineRendererProps {
   nodes: InlineNode[];
   binaries: Record<string, string>;
+  hyphens?: boolean;
+  highlights?: HighlightItem[];
   onOpenFootnote: (noteId: string, anchorEl: HTMLElement) => void;
   onInternalLinkClick?: (targetId: string) => void;
+  onOpenImage?: (src: string, caption?: string) => void;
 }
 
 function resolveBinary(binaries: Record<string, string>, imageId: string): string | undefined {
@@ -15,11 +20,49 @@ function resolveBinary(binaries: Record<string, string>, imageId: string): strin
   return key ? binaries[key] : undefined;
 }
 
+function applyTextHighlights(
+  rawText: string,
+  hyphens: boolean,
+  highlights?: HighlightItem[]
+): React.ReactNode {
+  const formatChunk = (chunk: string) => (hyphens ? hyphenateRussianText(chunk) : chunk);
+
+  if (!highlights || highlights.length === 0) {
+    return formatChunk(rawText);
+  }
+
+  const cleanSource = stripSoftHyphens(rawText);
+  for (const hl of highlights) {
+    const needle = stripSoftHyphens(hl.text).trim();
+    if (needle.length < 3) continue;
+    const idx = cleanSource.indexOf(needle);
+    if (idx !== -1) {
+      const before = cleanSource.slice(0, idx);
+      const matched = cleanSource.slice(idx, idx + needle.length);
+      const after = cleanSource.slice(idx + needle.length);
+      return (
+        <>
+          {before ? formatChunk(before) : null}
+          <mark className={`book-highlight-${hl.color} text-paper-text`}>
+            {formatChunk(matched)}
+          </mark>
+          {after ? formatChunk(after) : null}
+        </>
+      );
+    }
+  }
+
+  return formatChunk(rawText);
+}
+
 export const InlineRenderer: React.FC<InlineRendererProps> = ({
   nodes,
   binaries,
+  hyphens = false,
+  highlights,
   onOpenFootnote,
   onInternalLinkClick,
+  onOpenImage,
 }) => {
   const workingNodes = nodes.map((n) => (n.type === 'text' ? { ...n } : n));
   const noteAttachments = new Map<
@@ -59,7 +102,11 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
         switch (node.type) {
           case 'text': {
             if (!node.text) return null;
-            return <React.Fragment key={idx}>{node.text}</React.Fragment>;
+            return (
+              <React.Fragment key={idx}>
+                {applyTextHighlights(node.text, hyphens, highlights)}
+              </React.Fragment>
+            );
           }
           case 'emphasis':
             return (
@@ -67,8 +114,11 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
                 <InlineRenderer
                   nodes={node.children}
                   binaries={binaries}
+                  hyphens={hyphens}
+                  highlights={highlights}
                   onOpenFootnote={onOpenFootnote}
                   onInternalLinkClick={onInternalLinkClick}
+                  onOpenImage={onOpenImage}
                 />
               </em>
             );
@@ -78,8 +128,11 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
                 <InlineRenderer
                   nodes={node.children}
                   binaries={binaries}
+                  hyphens={hyphens}
+                  highlights={highlights}
                   onOpenFootnote={onOpenFootnote}
                   onInternalLinkClick={onInternalLinkClick}
+                  onOpenImage={onOpenImage}
                 />
               </strong>
             );
@@ -89,8 +142,10 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
                 <InlineRenderer
                   nodes={node.children}
                   binaries={binaries}
+                  hyphens={hyphens}
                   onOpenFootnote={onOpenFootnote}
                   onInternalLinkClick={onInternalLinkClick}
+                  onOpenImage={onOpenImage}
                 />
               </del>
             );
@@ -100,6 +155,7 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
                 <InlineRenderer
                   nodes={node.children}
                   binaries={binaries}
+                  hyphens={hyphens}
                   onOpenFootnote={onOpenFootnote}
                   onInternalLinkClick={onInternalLinkClick}
                 />
@@ -111,6 +167,7 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
                 <InlineRenderer
                   nodes={node.children}
                   binaries={binaries}
+                  hyphens={hyphens}
                   onOpenFootnote={onOpenFootnote}
                   onInternalLinkClick={onInternalLinkClick}
                 />
@@ -132,26 +189,40 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
               <img
                 key={idx}
                 src={src}
-                alt={node.alt || ''}
-                className="mx-1 inline-block max-h-24 rounded align-middle"
+                alt={node.alt || 'Встроенная иллюстрация'}
+                onClick={(e) => {
+                  if (onOpenImage) {
+                    e.stopPropagation();
+                    onOpenImage(src, node.alt);
+                  }
+                }}
+                className="mx-1 inline-block max-h-24 cursor-zoom-in rounded align-middle"
               />
             );
           }
           case 'note-ref': {
             const attached = noteAttachments.get(idx);
+            const wordPart = attached?.leadingWord
+              ? hyphens
+                ? hyphenateRussianText(attached.leadingWord)
+                : attached.leadingWord
+              : '';
             return (
               <span key={idx} className="whitespace-nowrap">
-                {attached?.leadingWord ?? ''}
+                {wordPart}
                 <button
                   type="button"
                   data-footnote-trigger="true"
+                  aria-label={`Сноска ${node.label}`}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    onOpenFootnote(node.noteId, e.currentTarget);
+                    const btn = e.currentTarget;
+                    onOpenFootnote(node.noteId, btn);
+                    btn.blur();
                   }}
-                  title="Показать сноску"
-                  className="ml-[2px] mr-0 inline-flex items-center rounded-md bg-paper-accentSoft px-1 py-0.5 align-super font-sans text-[0.66em] font-semibold leading-none text-paper-accent transition-all hover:bg-paper-accent hover:text-paper-accentText focus:outline-none focus-visible:ring-2 focus-visible:ring-paper-accent select-none"
+                  title={`Показать примечание ${node.label}`}
+                  className="ml-[2px] mr-0 inline-flex items-center rounded-md bg-paper-accentSoft px-1 py-0.5 align-super font-sans text-[0.66em] font-semibold leading-none text-paper-accent transition-colors hover:bg-paper-accent hover:text-paper-accentText select-none"
                 >
                   {node.label}
                 </button>
@@ -182,6 +253,7 @@ export const InlineRenderer: React.FC<InlineRendererProps> = ({
                 <InlineRenderer
                   nodes={node.children}
                   binaries={binaries}
+                  hyphens={hyphens}
                   onOpenFootnote={onOpenFootnote}
                   onInternalLinkClick={onInternalLinkClick}
                 />
@@ -200,15 +272,35 @@ interface BookBlocksRendererProps {
   blocks: BookBlock[];
   binaries: Record<string, string>;
   dropCap: boolean;
+  hyphens: boolean;
+  highlightsByBlock?: Map<number, HighlightItem[]>;
+  pulsedBlockIndex?: number | null;
   onOpenFootnote: (noteId: string, anchorEl: HTMLElement) => void;
   onInternalLinkClick: (targetId: string) => void;
+  onOpenImage?: (src: string, caption?: string) => void;
+  onOpenNotesDrawer?: () => void;
 }
 
 export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
-  ({ blocks, binaries, dropCap, onOpenFootnote, onInternalLinkClick }) => {
+  ({
+    blocks,
+    binaries,
+    dropCap,
+    hyphens,
+    highlightsByBlock,
+    pulsedBlockIndex,
+    onOpenFootnote,
+    onInternalLinkClick,
+    onOpenImage,
+    onOpenNotesDrawer,
+  }) => {
     return (
       <>
         {blocks.map((block) => {
+          const isPulsed = pulsedBlockIndex === block.index;
+          const blockHighlights = highlightsByBlock?.get(block.index);
+          const noteItems = blockHighlights?.filter((h) => h.note && h.note.trim());
+
           const commonAttrs = {
             'data-block-index': block.index,
             'data-section-id': block.sectionId,
@@ -229,7 +321,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                       : isMainChapter
                         ? 'mb-7 mt-12 first:mt-2'
                         : 'mb-5 mt-9'
-                  }`}
+                  } ${isPulsed ? 'book-search-target-pulse' : ''}`}
                 >
                   {block.lines.map((line, lIdx) => (
                     <h2
@@ -247,6 +339,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                       <InlineRenderer
                         nodes={line}
                         binaries={binaries}
+                        hyphens={false}
                         onOpenFootnote={onOpenFootnote}
                         onInternalLinkClick={onInternalLinkClick}
                       />
@@ -267,11 +360,14 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                 <h3
                   key={block.index}
                   {...commonAttrs}
-                  className="book-heading-keep my-5 text-center text-[1.05em] italic leading-snug text-paper-muted"
+                  className={`book-heading-keep my-5 text-center text-[1.05em] italic leading-snug text-paper-muted ${
+                    isPulsed ? 'book-search-target-pulse' : ''
+                  }`}
                 >
                   <InlineRenderer
                     nodes={block.content}
                     binaries={binaries}
+                    hyphens={false}
                     onOpenFootnote={onOpenFootnote}
                     onInternalLinkClick={onInternalLinkClick}
                   />
@@ -292,14 +388,33 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                   {...commonAttrs}
                   className={`book-paragraph ${
                     block.isFirstInSection ? 'book-paragraph--first' : ''
-                  } ${enableDropCap ? 'book-dropcap' : ''}`}
+                  } ${enableDropCap ? 'book-dropcap' : ''} ${
+                    isPulsed ? 'book-search-target-pulse' : ''
+                  }`}
                 >
                   <InlineRenderer
                     nodes={block.content}
                     binaries={binaries}
+                    hyphens={hyphens}
+                    highlights={blockHighlights}
                     onOpenFootnote={onOpenFootnote}
                     onInternalLinkClick={onInternalLinkClick}
+                    onOpenImage={onOpenImage}
                   />
+                  {noteItems && noteItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenNotesDrawer?.();
+                      }}
+                      title={noteItems[0].note}
+                      aria-label="Открыть заметку к этому абзацу"
+                      className="ml-1.5 inline-flex items-center gap-1 rounded-md bg-paper-panel px-1.5 py-0.5 align-middle font-sans text-[0.68em] font-medium text-paper-accent transition-colors hover:bg-paper-accentSoft"
+                    >
+                      <MessageSquare className="h-2.5 w-2.5" />
+                    </button>
+                  )}
                 </p>
               );
             }
@@ -309,13 +424,17 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                 <blockquote
                   key={block.index}
                   {...commonAttrs}
-                  className="book-keep-together my-6 ml-auto max-w-[80%] text-left text-[0.92em] italic leading-[1.62] text-paper-muted sm:max-w-[72%]"
+                  className={`book-keep-together my-6 ml-auto max-w-[82%] text-left text-[0.92em] italic leading-[1.62] text-paper-muted sm:max-w-[72%] ${
+                    isPulsed ? 'book-search-target-pulse' : ''
+                  }`}
                 >
                   {block.paragraphs.map((p, pIdx) => (
                     <p key={pIdx} className="mb-1.5 last:mb-0">
                       <InlineRenderer
                         nodes={p}
                         binaries={binaries}
+                        hyphens={hyphens}
+                        highlights={blockHighlights}
                         onOpenFootnote={onOpenFootnote}
                         onInternalLinkClick={onInternalLinkClick}
                       />
@@ -330,6 +449,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                       <InlineRenderer
                         nodes={a}
                         binaries={binaries}
+                        hyphens={false}
                         onOpenFootnote={onOpenFootnote}
                         onInternalLinkClick={onInternalLinkClick}
                       />
@@ -343,7 +463,9 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                 <div
                   key={block.index}
                   {...commonAttrs}
-                  className="my-7 flex justify-center"
+                  className={`my-7 flex justify-center ${
+                    isPulsed ? 'book-search-target-pulse' : ''
+                  }`}
                 >
                   <div className="inline-block max-w-full text-left">
                     {block.title && block.title.length > 0 && (
@@ -353,6 +475,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                             <InlineRenderer
                               nodes={line}
                               binaries={binaries}
+                              hyphens={false}
                               onOpenFootnote={onOpenFootnote}
                               onInternalLinkClick={onInternalLinkClick}
                             />
@@ -362,10 +485,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                     )}
 
                     {block.stanzas.map((stanza, sIdx) => (
-                      <div
-                        key={sIdx}
-                        className="book-keep-together mb-4 last:mb-0"
-                      >
+                      <div key={sIdx} className="book-keep-together mb-4 last:mb-0">
                         {stanza.title && (
                           <div className="mb-1.5 text-center text-[0.92em] italic text-paper-muted">
                             {stanza.title.map((tLine, tIdx) => (
@@ -373,6 +493,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                                 <InlineRenderer
                                   nodes={tLine}
                                   binaries={binaries}
+                                  hyphens={false}
                                   onOpenFootnote={onOpenFootnote}
                                   onInternalLinkClick={onInternalLinkClick}
                                 />
@@ -381,13 +502,12 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                           </div>
                         )}
                         {stanza.verses.map((verse, vIdx) => (
-                          <div
-                            key={vIdx}
-                            className="pl-4 -indent-4 italic leading-[1.64]"
-                          >
+                          <div key={vIdx} className="pl-4 -indent-4 italic leading-[1.64]">
                             <InlineRenderer
                               nodes={verse}
                               binaries={binaries}
+                              hyphens={false}
+                              highlights={blockHighlights}
                               onOpenFootnote={onOpenFootnote}
                               onInternalLinkClick={onInternalLinkClick}
                             />
@@ -403,6 +523,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                             <InlineRenderer
                               nodes={a}
                               binaries={binaries}
+                              hyphens={false}
                               onOpenFootnote={onOpenFootnote}
                               onInternalLinkClick={onInternalLinkClick}
                             />
@@ -420,13 +541,17 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                 <blockquote
                   key={block.index}
                   {...commonAttrs}
-                  className="book-keep-together my-6 rounded-r-xl border-l-2 border-paper-accent/60 bg-paper-panel/65 px-5 py-3.5 text-[0.95em] italic leading-[1.66]"
+                  className={`book-keep-together my-6 rounded-r-xl border-l-2 border-paper-accent/60 bg-paper-panel/65 px-5 py-3.5 text-[0.95em] italic leading-[1.66] ${
+                    isPulsed ? 'book-search-target-pulse' : ''
+                  }`}
                 >
                   {block.paragraphs.map((p, pIdx) => (
                     <p key={pIdx} className="mb-2 last:mb-0">
                       <InlineRenderer
                         nodes={p}
                         binaries={binaries}
+                        hyphens={hyphens}
+                        highlights={blockHighlights}
                         onOpenFootnote={onOpenFootnote}
                         onInternalLinkClick={onInternalLinkClick}
                       />
@@ -441,6 +566,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                       <InlineRenderer
                         nodes={a}
                         binaries={binaries}
+                        hyphens={false}
                         onOpenFootnote={onOpenFootnote}
                         onInternalLinkClick={onInternalLinkClick}
                       />
@@ -466,17 +592,29 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
             case 'image': {
               const src = resolveBinary(binaries, block.imageId);
               if (!src) return null;
+              const captionText = block.title || block.alt;
               return (
                 <figure
                   key={block.index}
                   {...commonAttrs}
                   className="book-keep-together my-7 flex flex-col items-center"
                 >
-                  <img
-                    src={src}
-                    alt={block.alt || block.title || 'Иллюстрация'}
-                    className="max-h-[58vh] max-w-full rounded-lg object-contain shadow-warm"
-                  />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenImage?.(src, captionText);
+                    }}
+                    aria-label={captionText ? `Увеличить иллюстрацию: ${captionText}` : 'Увеличить иллюстрацию'}
+                    className="group relative overflow-hidden rounded-xl focus:outline-none"
+                  >
+                    <img
+                      src={src}
+                      alt={captionText || 'Иллюстрация'}
+                      loading="lazy"
+                      className="max-h-[54vh] max-w-full rounded-xl object-contain shadow-warm transition-transform duration-200 group-hover:scale-[1.015]"
+                    />
+                  </button>
                   {block.title && (
                     <figcaption className="mt-2.5 text-center font-sans text-xs text-paper-muted">
                       {block.title}
@@ -511,6 +649,7 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                                 <InlineRenderer
                                   nodes={cell.content}
                                   binaries={binaries}
+                                  hyphens={hyphens}
                                   onOpenFootnote={onOpenFootnote}
                                   onInternalLinkClick={onInternalLinkClick}
                                 />

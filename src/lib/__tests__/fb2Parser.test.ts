@@ -6,6 +6,11 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { BookBlocksRenderer } from '../../components/BookBlocksRenderer';
 import { decodeFb2Buffer, parseFb2FileBuffer, parseFb2Xml } from '../fb2Parser';
+import {
+  hyphenateRussianText,
+  hyphenateRussianWord,
+  stripSoftHyphens,
+} from '../ruHyphenator';
 
 /**
  * Кодирует строку с кириллицей и ASCII в байты windows-1251 для честной проверки TextDecoder.
@@ -197,6 +202,7 @@ describe('FB2 Parser & Encoding Auto-Detection', () => {
         blocks: parsed.content.blocks,
         binaries: parsed.content.binaries,
         dropCap: true,
+        hyphens: false,
         onOpenFootnote: () => {},
         onInternalLinkClick: () => {},
       })
@@ -205,5 +211,21 @@ describe('FB2 Parser & Encoding Auto-Detection', () => {
     expect(html).toContain('[2]</button>.</span> Новые книги');
     expect(html).toContain('<span class="whitespace-nowrap">верже<button');
     expect(html).toContain('[3]</button>,</span> исписанный');
+  });
+
+  it('расставляет корректные русские мягкие переносы по слогам и очищает их при копировании', () => {
+    const word = hyphenateRussianWord('чернильницей');
+    expect(word).toContain('\u00AD');
+    // Никогда не отрывает й, ь, ъ в начало следующего слога и не оставляет 1 букву по краям
+    const parts = word.split('\u00AD');
+    expect(parts.length).toBeGreaterThanOrEqual(3);
+    for (const part of parts) {
+      expect(part.length).toBeGreaterThanOrEqual(2);
+      expect(/^[йьъЙЬЪ]/.test(part)).toBe(false);
+    }
+
+    const sentence = hyphenateRussianText('Неразрезанными страницами старого переплёта.');
+    expect(sentence).toContain('\u00AD');
+    expect(stripSoftHyphens(sentence)).toBe('Неразрезанными страницами старого переплёта.');
   });
 });

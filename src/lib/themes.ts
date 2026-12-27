@@ -62,7 +62,6 @@ export const THEMES: ThemePalette[] = [
 export interface ReaderFontOption {
   id: ReaderFont;
   name: string;
-  hint: string;
   category: 'soft' | 'serif';
   cssFamily: string;
 }
@@ -71,70 +70,60 @@ export const READER_FONTS: ReaderFontOption[] = [
   {
     id: 'nunito',
     name: 'Nunito',
-    hint: 'Округлый, совсем мягкий',
     category: 'soft',
     cssFamily: "'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
   {
     id: 'rubik',
     name: 'Rubik',
-    hint: 'Скруглённые края',
     category: 'soft',
     cssFamily: "'Rubik', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
   {
     id: 'mulish',
     name: 'Mulish',
-    hint: 'Плавный и открытый',
     category: 'soft',
     cssFamily: "'Mulish', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
   {
     id: 'ptsans',
     name: 'PT Sans',
-    hint: 'Спокойный без засечек',
     category: 'soft',
     cssFamily: "'PT Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
   {
     id: 'inter',
-    name: 'Inter',
-    hint: 'Ровный экранный',
+    name: 'Golos / Экранный',
     category: 'soft',
-    cssFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    cssFamily: "'Golos Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
   {
     id: 'vollkorn',
     name: 'Vollkorn',
-    hint: 'Мягкие плавные засечки',
     category: 'soft',
     cssFamily: "'Vollkorn', Georgia, 'Times New Roman', serif",
   },
   {
     id: 'literata',
     name: 'Literata',
-    hint: 'Книжная антиква',
     category: 'serif',
     cssFamily: "'Literata', Georgia, 'Times New Roman', serif",
   },
   {
     id: 'lora',
     name: 'Lora',
-    hint: 'Каллиграфический',
     category: 'serif',
     cssFamily: "'Lora', Georgia, 'Times New Roman', serif",
   },
   {
     id: 'ptserif',
     name: 'PT Serif',
-    hint: 'Классика ПараТайп',
     category: 'serif',
     cssFamily: "'PT Serif', Georgia, 'Times New Roman', serif",
   },
   {
     id: 'merriweather',
     name: 'Merriweather',
-    hint: 'Контрастный',
     category: 'serif',
     cssFamily: "'Merriweather', Georgia, 'Times New Roman', serif",
   },

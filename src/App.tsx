@@ -1,23 +1,33 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookPlus, AlertCircle, X } from 'lucide-react';
+import { AlertCircle, BookPlus, CheckCircle2, X } from 'lucide-react';
 import {
   BookContent,
   BookMeta,
   BookmarkItem,
   BookshelfSort,
+  HighlightColor,
+  HighlightItem,
+  LibraryBackupPayload,
   ReaderSettings,
   ThemeId,
 } from './types/book';
 import {
   addBookmark,
+  addHighlight,
   deleteBook,
+  exportLibraryBackup,
   getAllBooksMeta,
-  getBookContent,
+  getBookContentWithUrls,
   getBookMeta,
   getBookmarksForBook,
+  getHighlightsForBook,
+  importLibraryBackup,
   removeBookmark,
+  removeHighlight,
+  resetBookProgress,
   saveParsedBook,
   updateBookProgress,
+  updateHighlightNote,
 } from './lib/db';
 import { parseFb2FileBuffer } from './lib/fb2Parser';
 import {
@@ -46,14 +56,18 @@ export const App: React.FC = () => {
   const [books, setBooks] = useState<BookMeta[]>([]);
   const [isLoadingLibrary, setIsLoadingLibrary] = useState(true);
   const [isImporting, setIsImporting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'error' | 'success'; text: string } | null>(
+    null
+  );
 
   // Открытая книга
   const [activeBook, setActiveBook] = useState<{
     meta: BookMeta;
     content: BookContent;
   } | null>(null);
+  const revokeUrlsRef = useRef<(() => void) | null>(null);
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
+  const [highlights, setHighlights] = useState<HighlightItem[]>([]);
 
   // Установка PWA в один клик
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -70,6 +84,21 @@ export const App: React.FC = () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
     };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeUrlsRef.current?.();
+    };
+  }, []);
+
+  const showNotice = useCallback((kind: 'error' | 'success', text: string) => {
+    setNotice({ kind, text });
+    if (kind === 'success') {
+      window.setTimeout(() => {
+        setNotice((cur) => (cur?.text === text ? null : cur));
+      }, 3600);
+    }
   }, []);
 
   const handleInstallPwa = useCallback(async () => {
@@ -100,12 +129,12 @@ export const App: React.FC = () => {
       try {
         await refreshBooks();
       } catch {
-        setErrorMessage('Не удалось открыть локальную библиотеку браузера.');
+        showNotice('error', 'Не удалось открыть локальную библиотеку браузера.');
       } finally {
         setIsLoadingLibrary(false);
       }
     })();
-  }, [refreshBooks]);
+  }, [refreshBooks, showNotice]);
 
   const handleUpdateSettings = useCallback((patch: Partial<ReaderSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -120,31 +149,45 @@ export const App: React.FC = () => {
     saveBookshelfSort(nextSort);
   }, []);
 
-  const openBookById = useCallback(async (bookId: string) => {
-    try {
-      const [meta, content, bms] = await Promise.all([
-        getBookMeta(bookId),
-        getBookContent(bookId),
-        getBookmarksForBook(bookId),
-      ]);
-      if (!meta || !content) {
-        setErrorMessage('Не удалось загрузить содержимое книги.');
-        return;
-      }
-      await updateBookProgress(bookId, {
-        progress: meta.progress,
-        currentBlockIndex: meta.currentBlockIndex,
-        touchOpenedAt: true,
-      });
-      setBookmarks(bms);
-      setActiveBook({
-        meta: { ...meta, lastOpenedAt: Date.now() },
-        content,
-      });
-    } catch {
-      setErrorMessage('Произошла ошибка при открытии книги.');
-    }
+  const closeActiveBook = useCallback(() => {
+    revokeUrlsRef.current?.();
+    revokeUrlsRef.current = null;
+    setActiveBook(null);
   }, []);
+
+  const openBookById = useCallback(
+    async (bookId: string) => {
+      try {
+        const [meta, contentBundle, bms, hls] = await Promise.all([
+          getBookMeta(bookId),
+          getBookContentWithUrls(bookId),
+          getBookmarksForBook(bookId),
+          getHighlightsForBook(bookId),
+        ]);
+        if (!meta || !contentBundle) {
+          showNotice('error', 'Не удалось загрузить содержимое книги.');
+          return;
+        }
+        revokeUrlsRef.current?.();
+        revokeUrlsRef.current = contentBundle.revokeUrls;
+
+        await updateBookProgress(bookId, {
+          progress: meta.progress,
+          currentBlockIndex: meta.currentBlockIndex,
+          touchOpenedAt: true,
+        });
+        setBookmarks(bms);
+        setHighlights(hls);
+        setActiveBook({
+          meta: { ...meta, lastOpenedAt: Date.now() },
+          content: contentBundle.content,
+        });
+      } catch {
+        showNotice('error', 'Произошла ошибка при открытии книги.');
+      }
+    },
+    [showNotice]
+  );
 
   const handleImportFiles = useCallback(
     async (fileList: FileList | File[]) => {
@@ -152,7 +195,7 @@ export const App: React.FC = () => {
       if (files.length === 0) return;
 
       setIsImporting(true);
-      setErrorMessage(null);
+      setNotice(null);
       let lastImportedId: string | null = null;
 
       try {
@@ -160,7 +203,7 @@ export const App: React.FC = () => {
           const lower = file.name.toLowerCase();
           if (!lower.endsWith('.fb2') && !lower.endsWith('.zip')) {
             throw new Error(
-              `Файл «${file.name}» не похож на .fb2 или .fb2.zip. Пожалуйста, выберите книгу в формате FB2.`
+              `Файл «${file.name}» не является книгой .fb2 или .fb2.zip.`
             );
           }
           const buffer = await file.arrayBuffer();
@@ -170,26 +213,26 @@ export const App: React.FC = () => {
         }
         await refreshBooks();
 
-        // Если загружена одна книга во время чтения или пользователь перетащил книгу, остаёмся на полке либо открываем при желании
         if (files.length === 1 && lastImportedId && activeBook) {
           await openBookById(lastImportedId);
         }
       } catch (err) {
-        const message =
+        showNotice(
+          'error',
           err instanceof Error
             ? err.message
-            : 'Не удалось прочитать файл книги. Проверьте, что это корректный .fb2 или .fb2.zip.';
-        setErrorMessage(message);
+            : 'Не удалось прочитать файл книги. Проверьте формат .fb2 или .fb2.zip.'
+        );
       } finally {
         setIsImporting(false);
       }
     },
-    [refreshBooks, activeBook, openBookById]
+    [refreshBooks, activeBook, openBookById, showNotice]
   );
 
   const handleLoadSampleBook = useCallback(async () => {
     setIsImporting(true);
-    setErrorMessage(null);
+    setNotice(null);
     try {
       const resp = await fetch(`${import.meta.env.BASE_URL}sample.fb2`);
       if (!resp.ok) {
@@ -200,29 +243,39 @@ export const App: React.FC = () => {
       await saveParsedBook(parsed);
       await refreshBooks();
     } catch (err) {
-      setErrorMessage(
+      showNotice(
+        'error',
         err instanceof Error ? err.message : 'Ошибка загрузки демонстрационной книги.'
       );
     } finally {
       setIsImporting(false);
     }
-  }, [refreshBooks]);
+  }, [refreshBooks, showNotice]);
+
+  const handleResetBookProgress = useCallback(
+    async (bookId: string) => {
+      await resetBookProgress(bookId);
+      await refreshBooks();
+      showNotice('success', 'Прогресс чтения сброшен к началу книги.');
+    },
+    [refreshBooks, showNotice]
+  );
 
   const handleDeleteBook = useCallback(
     async (bookId: string) => {
       await deleteBook(bookId);
       if (activeBook?.meta.id === bookId) {
-        setActiveBook(null);
+        closeActiveBook();
       }
       await refreshBooks();
     },
-    [activeBook, refreshBooks]
+    [activeBook, closeActiveBook, refreshBooks]
   );
 
   const handleBackToShelf = useCallback(async () => {
-    setActiveBook(null);
+    closeActiveBook();
     await refreshBooks();
-  }, [refreshBooks]);
+  }, [closeActiveBook, refreshBooks]);
 
   const handleSaveProgress = useCallback(
     async (data: {
@@ -265,7 +318,90 @@ export const App: React.FC = () => {
     [activeBook]
   );
 
-  // Глобальные обработчики Drag-and-Drop на всё окно
+  const handleAddHighlight = useCallback(
+    async (data: {
+      blockIndex: number;
+      sectionTitle: string;
+      text: string;
+      note?: string;
+      color: HighlightColor;
+    }) => {
+      if (!activeBook) return;
+      await addHighlight({
+        bookId: activeBook.meta.id,
+        ...data,
+      });
+      const updated = await getHighlightsForBook(activeBook.meta.id);
+      setHighlights(updated);
+      showNotice('success', data.note ? 'Цитата и заметка сохранены.' : 'Цитата отмечена в конспекте.');
+    },
+    [activeBook, showNotice]
+  );
+
+  const handleUpdateHighlightNote = useCallback(
+    async (id: string, note: string) => {
+      if (!activeBook) return;
+      await updateHighlightNote(id, note);
+      const updated = await getHighlightsForBook(activeBook.meta.id);
+      setHighlights(updated);
+    },
+    [activeBook]
+  );
+
+  const handleRemoveHighlight = useCallback(
+    async (id: string) => {
+      if (!activeBook) return;
+      await removeHighlight(id);
+      const updated = await getHighlightsForBook(activeBook.meta.id);
+      setHighlights(updated);
+    },
+    [activeBook]
+  );
+
+  const handleExportBackup = useCallback(async () => {
+    try {
+      const payload = await exportLibraryBackup();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `pereplet-backup-${dateStr}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showNotice('success', 'Резервная копия прогресса, закладок и цитат сохранена.');
+    } catch {
+      showNotice('error', 'Не удалось сформировать резервную копию.');
+    }
+  }, [showNotice]);
+
+  const handleImportBackup = useCallback(
+    async (file: File) => {
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text) as LibraryBackupPayload;
+        if (!parsed || parsed.version !== 1) {
+          throw new Error('Неверный формат файла резервной копии.');
+        }
+        const count = await importLibraryBackup(parsed);
+        await refreshBooks();
+        showNotice(
+          'success',
+          `Восстановлены данные для ${count} кн. из резервной копии.`
+        );
+      } catch (err) {
+        showNotice(
+          'error',
+          err instanceof Error ? err.message : 'Ошибка чтения резервной копии.'
+        );
+      }
+    },
+    [refreshBooks, showNotice]
+  );
+
+  // Глобальный Drag-and-Drop
   useEffect(() => {
     const hasFiles = (e: DragEvent) =>
       Boolean(e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files'));
@@ -280,18 +416,14 @@ export const App: React.FC = () => {
     const onDragOver = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = 'copy';
-      }
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     };
 
     const onDragLeave = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
       dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-      if (dragDepthRef.current === 0) {
-        setIsDraggingFile(false);
-      }
+      if (dragDepthRef.current === 0) setIsDraggingFile(false);
     };
 
     const onDrop = (e: DragEvent) => {
@@ -327,11 +459,17 @@ export const App: React.FC = () => {
           content={activeBook.content}
           settings={settings}
           bookmarks={bookmarks}
+          highlights={highlights}
           onBackToShelf={handleBackToShelf}
           onUpdateSettings={handleUpdateSettings}
           onSaveProgress={handleSaveProgress}
+          onResetProgress={handleResetBookProgress}
+          onDeleteBook={handleDeleteBook}
           onAddBookmark={handleAddBookmark}
           onRemoveBookmark={handleRemoveBookmark}
+          onAddHighlight={handleAddHighlight}
+          onUpdateHighlightNote={handleUpdateHighlightNote}
+          onRemoveHighlight={handleRemoveHighlight}
         />
       ) : (
         <BookshelfView
@@ -347,7 +485,10 @@ export const App: React.FC = () => {
           onSelectBook={openBookById}
           onImportFiles={handleImportFiles}
           onLoadSampleBook={handleLoadSampleBook}
+          onResetBookProgress={handleResetBookProgress}
           onDeleteBook={handleDeleteBook}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
         />
       )}
 
@@ -372,17 +513,21 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Ненавязчивое уведомление об ошибке */}
-      {errorMessage && (
+      {/* Ненавязчивое уведомление (успех или ошибка) */}
+      {notice && (
         <div
-          role="alert"
+          role={notice.kind === 'error' ? 'alert' : 'status'}
           className="fixed bottom-5 left-1/2 z-[85] flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 rounded-2xl border border-paper-borderStrong bg-paper-elevated p-4 shadow-floating"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-paper-accent" />
-          <p className="flex-1 text-sm leading-relaxed text-paper-text">{errorMessage}</p>
+          {notice.kind === 'error' ? (
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-paper-accent" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-paper-accent" />
+          )}
+          <p className="flex-1 text-sm leading-relaxed text-paper-text">{notice.text}</p>
           <button
             type="button"
-            onClick={() => setErrorMessage(null)}
+            onClick={() => setNotice(null)}
             aria-label="Закрыть уведомление"
             className="rounded-lg p-1 text-paper-muted hover:bg-paper-hover hover:text-paper-text"
           >

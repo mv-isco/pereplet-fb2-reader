@@ -18,6 +18,10 @@ export type TextAlignMode = 'justify' | 'left';
 
 export type BookshelfSort = 'recent' | 'title' | 'author';
 
+export type LibraryFilter = 'all' | 'reading' | 'new' | 'finished';
+
+export type HighlightColor = 'amber' | 'sage' | 'terracotta';
+
 export interface ReaderSettings {
   theme: ThemeId;
   fontFamily: ReaderFont;
@@ -175,7 +179,16 @@ export interface BookMeta {
   currentSectionId?: string;
   currentSectionTitle?: string;
   totalBlocks: number;
+  wordCount?: number;
   encoding: string;
+}
+
+export interface StoredBookContent {
+  id: string;
+  toc: TocItem[];
+  blocks: BookBlock[];
+  notes: Record<string, FootnoteItem>;
+  binaries: Record<string, Blob | string>;
 }
 
 export interface BookContent {
@@ -189,7 +202,13 @@ export interface BookContent {
 export interface ParsedFb2Book {
   meta: Omit<
     BookMeta,
-    'id' | 'addedAt' | 'lastOpenedAt' | 'progress' | 'currentBlockIndex' | 'currentSectionId' | 'currentSectionTitle'
+    | 'id'
+    | 'addedAt'
+    | 'lastOpenedAt'
+    | 'progress'
+    | 'currentBlockIndex'
+    | 'currentSectionId'
+    | 'currentSectionTitle'
   >;
   content: Omit<BookContent, 'id'>;
 }
@@ -202,4 +221,30 @@ export interface BookmarkItem {
   sectionTitle: string;
   excerpt: string;
   createdAt: number;
+}
+
+export interface HighlightItem {
+  id: string;
+  bookId: string;
+  blockIndex: number;
+  sectionTitle: string;
+  text: string;
+  note?: string;
+  color: HighlightColor;
+  createdAt: number;
+}
+
+export interface LibraryBackupPayload {
+  version: 1;
+  exportedAt: number;
+  booksProgress: {
+    title: string;
+    author: string;
+    progress: number;
+    currentBlockIndex: number;
+    currentSectionId?: string;
+    currentSectionTitle?: string;
+  }[];
+  bookmarks: (Omit<BookmarkItem, 'bookId'> & { bookTitle: string; bookAuthor: string })[];
+  highlights: (Omit<HighlightItem, 'bookId'> & { bookTitle: string; bookAuthor: string })[];
 }

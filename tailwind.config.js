@@ -19,7 +19,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        sans: ['"Golos Text"', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
         literata: ['Literata', 'Georgia', 'serif'],
         lora: ['Lora', 'Georgia', 'serif'],
         ptserif: ['"PT Serif"', 'Georgia', 'serif'],

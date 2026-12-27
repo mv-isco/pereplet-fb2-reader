@@ -151,9 +151,40 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
 
       {/* 3. Гарнитура */}
       <div className="mb-5">
-        <span className="mb-2 block text-xs font-medium text-paper-muted">Книжный шрифт</span>
+        <span className="mb-2 block text-xs font-medium text-paper-muted">
+          Мягкие шрифты (без острых углов)
+        </span>
+        <div className="mb-3.5 grid grid-cols-2 gap-2">
+          {READER_FONTS.filter((f) => f.category === 'soft').map((f) => {
+            const active = settings.fontFamily === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => onUpdate({ fontFamily: f.id })}
+                style={{ fontFamily: f.cssFamily }}
+                className={`rounded-xl border px-3 py-2 text-left transition-colors ${
+                  active
+                    ? 'border-paper-accent bg-paper-accentSoft text-paper-text'
+                    : 'border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover'
+                }`}
+              >
+                <div className={`text-sm leading-tight ${active ? 'font-semibold' : 'font-medium'}`}>
+                  {f.name}
+                </div>
+                <div className="mt-0.5 text-[11px] leading-tight text-paper-muted">
+                  {f.hint}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="mb-2 block text-xs font-medium text-paper-muted">
+          Классические книжные (с засечками)
+        </span>
         <div className="grid grid-cols-2 gap-2">
-          {READER_FONTS.map((f) => {
+          {READER_FONTS.filter((f) => f.category === 'serif').map((f) => {
             const active = settings.fontFamily === f.id;
             return (
               <button

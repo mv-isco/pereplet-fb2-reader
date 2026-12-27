@@ -1,6 +1,16 @@
 export type ThemeId = 'warm-paper' | 'parchment' | 'cozy-evening' | 'dark-chocolate';
 
-export type ReaderFont = 'literata' | 'lora' | 'ptserif' | 'merriweather';
+export type ReaderFont =
+  | 'nunito'
+  | 'rubik'
+  | 'mulish'
+  | 'ptsans'
+  | 'inter'
+  | 'vollkorn'
+  | 'literata'
+  | 'lora'
+  | 'ptserif'
+  | 'merriweather';
 
 export type ReadingMode = 'scroll' | 'paged';
 

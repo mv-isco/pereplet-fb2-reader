@@ -435,7 +435,7 @@ export const App: React.FC = () => {
       const a = document.createElement('a');
       const dateStr = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `lampa-backup-${dateStr}.json`;
+      a.download = `chitalnya-backup-${dateStr}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       showNotice('success', 'Резервная копия прогресса, полок, закладок и цитат сохранена.');

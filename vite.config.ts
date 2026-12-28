@@ -18,8 +18,8 @@ export default defineConfig({
         'sample.fb2',
       ],
       manifest: {
-        name: 'Лампа — FB2 Reader',
-        short_name: 'Лампа',
+        name: 'Читальня — FB2 Reader',
+        short_name: 'Читальня',
         description: 'Уютная офлайн-читалка книг в форматах .fb2, .fb2.zip, .epub и .txt',
         lang: 'ru',
         theme_color: '#F6F1E7',

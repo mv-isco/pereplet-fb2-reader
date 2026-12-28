@@ -194,7 +194,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           <div className="flex items-center gap-3">
             <img
               src={`${import.meta.env.BASE_URL}logo.png`}
-              alt="Лампа — FB2 Reader"
+              alt="Читальня — FB2 Reader"
               width={44}
               height={44}
               className="h-10 w-10 shrink-0 drop-shadow-sm sm:h-11 sm:w-11"
@@ -202,7 +202,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
             <div className="flex flex-col">
               <div className="flex items-baseline gap-2.5">
                 <h1 className="font-literata text-xl font-semibold leading-tight tracking-[0.05em] text-paper-text sm:text-[23px]">
-                  ЛАМПА
+                  ЧИТАЛЬНЯ
                 </h1>
                 <span className="hidden text-xs text-paper-muted sm:inline">
                   · {pluralizeBooks(books.length)}

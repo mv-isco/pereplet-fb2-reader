@@ -195,9 +195,9 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
             <img
               src={`${import.meta.env.BASE_URL}logo.png`}
               alt="Лампа — FB2 Reader"
-              width={42}
-              height={42}
-              className="h-10 w-10 shrink-0 rounded-xl shadow-warm sm:h-11 sm:w-11"
+              width={44}
+              height={44}
+              className="h-10 w-10 shrink-0 drop-shadow-sm sm:h-11 sm:w-11"
             />
             <div className="flex flex-col">
               <div className="flex items-baseline gap-2.5">
@@ -348,9 +348,9 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
             <img
               src={`${import.meta.env.BASE_URL}logo.png`}
               alt=""
-              width={64}
-              height={64}
-              className="mx-auto mb-4 h-16 w-16 rounded-2xl shadow-warm"
+              width={68}
+              height={68}
+              className="mx-auto mb-4 h-16 w-16 drop-shadow-md"
             />
             <h2 className="font-literata text-2xl font-semibold text-paper-text">
               Поставьте первую книгу на полку

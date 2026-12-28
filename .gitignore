@@ -8,5 +8,6 @@ coverage
 .vite
 *.tsbuildinfo
 tts-server/.venv
-tts-server/models/*.pt
+tts-server/models/
+tts-server/voices/custom_narrator.*
 tts-server/__pycache__

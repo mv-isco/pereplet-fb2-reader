@@ -5,7 +5,11 @@ import type {
 } from '../workers/vitsWorker';
 import { normalizeRussianForSpeech } from './ruSpeechNormalizer';
 
-export type TtsEngineTier = 'silero-hd' | 'browser-vits';
+export type TtsEngineTier =
+  | 'edge-neural'
+  | 'f5-gpu'
+  | 'voicestudio-local'
+  | 'browser-vits';
 
 export interface NeuralVoiceOption {
   id: string;
@@ -13,72 +17,146 @@ export interface NeuralVoiceOption {
   backendSpeaker: string;
   name: string;
   subtitle: string;
+  badge: string;
   gender: 'female' | 'male';
+  /** Максимальная длина чанка: для гладких онлайн-нейросетей читаем весь абзац целиком */
+  chunkMaxChars: number;
 }
 
-export const SILERO_HD_VOICES: NeuralVoiceOption[] = [
+export interface LocalTtsServerHealth {
+  available: boolean;
+  edgeAvailable: boolean;
+  gpuCloneAvailable: boolean;
+  gpuDeviceName: string | null;
+  gpuModelReady: boolean;
+  customVoiceReady: boolean;
+  customVoiceName: string | null;
+}
+
+export const EDGE_NEURAL_VOICES: NeuralVoiceOption[] = [
   {
-    id: 'silero:xenia',
-    tier: 'silero-hd',
-    backendSpeaker: 'xenia',
-    name: 'Ксения HD',
-    subtitle: 'Живой диктор · 48 кГц · авто-ударения',
-    gender: 'female',
-  },
-  {
-    id: 'silero:baya',
-    tier: 'silero-hd',
-    backendSpeaker: 'baya',
-    name: 'Байя HD',
-    subtitle: 'Мягкий вечерний тембр · 48 кГц',
-    gender: 'female',
-  },
-  {
-    id: 'silero:eugene',
-    tier: 'silero-hd',
-    backendSpeaker: 'eugene',
-    name: 'Евгений HD',
-    subtitle: 'Спокойный баритон · 48 кГц',
+    id: 'edge:ru-RU-DmitryNeural',
+    tier: 'edge-neural',
+    backendSpeaker: 'ru-RU-DmitryNeural',
+    name: 'Дмитрий Neural',
+    subtitle: 'Бархатный мужской баритон · плавная книжная дикция',
+    badge: 'Онлайн HD',
     gender: 'male',
+    chunkMaxChars: 1200,
   },
   {
-    id: 'silero:aidar',
-    tier: 'silero-hd',
-    backendSpeaker: 'aidar',
-    name: 'Айдар HD',
-    subtitle: 'Чёткий мужской диктор · 48 кГц',
-    gender: 'male',
-  },
-  {
-    id: 'silero:kseniya',
-    tier: 'silero-hd',
-    backendSpeaker: 'kseniya',
-    name: 'Алёна HD',
-    subtitle: 'Классическая проза · 48 кГц',
+    id: 'edge:ru-RU-SvetlanaNeural',
+    tier: 'edge-neural',
+    backendSpeaker: 'ru-RU-SvetlanaNeural',
+    name: 'Светлана Neural',
+    subtitle: 'Мягкий и чистый женский голос · естественная интонация',
+    badge: 'Онлайн HD',
     gender: 'female',
+    chunkMaxChars: 1200,
+  },
+  {
+    id: 'edge:en-US-AndrewMultilingualNeural',
+    tier: 'edge-neural',
+    backendSpeaker: 'en-US-AndrewMultilingualNeural',
+    name: 'Андрей Мультиязычный',
+    subtitle: 'Тёплый камерный рассказчик · русский + английские цитаты',
+    badge: 'Онлайн HD',
+    gender: 'male',
+    chunkMaxChars: 1200,
+  },
+  {
+    id: 'edge:en-US-AvaMultilingualNeural',
+    tier: 'edge-neural',
+    backendSpeaker: 'en-US-AvaMultilingualNeural',
+    name: 'Ава Мультиязычная',
+    subtitle: 'Живой мягкий тембр · русский + иностранные вставки',
+    badge: 'Онлайн HD',
+    gender: 'female',
+    chunkMaxChars: 1200,
+  },
+  {
+    id: 'edge:en-US-EmmaMultilingualNeural',
+    tier: 'edge-neural',
+    backendSpeaker: 'en-US-EmmaMultilingualNeural',
+    name: 'Эмма Мультиязычная',
+    subtitle: 'Выразительное художественное чтение · романы и эссе',
+    badge: 'Онлайн HD',
+    gender: 'female',
+    chunkMaxChars: 1200,
+  },
+  {
+    id: 'edge:en-US-BrianMultilingualNeural',
+    tier: 'edge-neural',
+    backendSpeaker: 'en-US-BrianMultilingualNeural',
+    name: 'Брайан Мультиязычный',
+    subtitle: 'Спокойный ровный тембр · нон-фикшн и статьи',
+    badge: 'Онлайн HD',
+    gender: 'male',
+    chunkMaxChars: 1200,
   },
 ];
+
+export const F5_GPU_VOICES: NeuralVoiceOption[] = [
+  {
+    id: 'f5:baritone',
+    tier: 'f5-gpu',
+    backendSpeaker: 'baritone',
+    name: 'Рассказчик RTX',
+    subtitle: 'Клон живого диктора · F5-TTS + RUAccent (офлайн на GPU)',
+    badge: 'RTX GPU',
+    gender: 'male',
+    chunkMaxChars: 250,
+  },
+  {
+    id: 'f5:storyteller',
+    tier: 'f5-gpu',
+    backendSpeaker: 'storyteller',
+    name: 'Рассказчица RTX',
+    subtitle: 'Тёплый живой голос · F5-TTS + RUAccent (офлайн на GPU)',
+    badge: 'RTX GPU',
+    gender: 'female',
+    chunkMaxChars: 250,
+  },
+];
+
+export function buildCustomF5Voice(customName?: string | null): NeuralVoiceOption {
+  return {
+    id: 'f5:custom',
+    tier: 'f5-gpu',
+    backendSpeaker: 'custom',
+    name: customName ? `${customName} (Клон)` : 'Свой диктор (Клон)',
+    subtitle: 'Ваш клонированный WAV-голос · F5-TTS + RUAccent на GPU',
+    badge: 'Клон GPU',
+    gender: 'male',
+    chunkMaxChars: 250,
+  };
+}
 
 export const BROWSER_NEURAL_VOICES: NeuralVoiceOption[] = [
   {
     id: 'vits:ru_RU-irina-medium',
     tier: 'browser-vits',
     backendSpeaker: 'ru_RU-irina-medium',
-    name: 'Ирина Neural',
-    subtitle: 'Встроен в браузер · мягкий голос (офлайн)',
+    name: 'Ирина (Офлайн-резерв)',
+    subtitle: 'Лёгкий встроенный в браузер голос без сервера',
+    badge: 'Браузер',
     gender: 'female',
+    chunkMaxChars: 300,
   },
   {
     id: 'vits:ru_RU-denis-medium',
     tier: 'browser-vits',
     backendSpeaker: 'ru_RU-denis-medium',
-    name: 'Денис Neural',
-    subtitle: 'Встроен в браузер · мужской голос (офлайн)',
+    name: 'Денис (Офлайн-резерв)',
+    subtitle: 'Лёгкий встроенный в браузер мужской голос',
+    badge: 'Браузер',
     gender: 'male',
+    chunkMaxChars: 300,
   },
 ];
 
-const LOCAL_SILERO_BASE = 'http://127.0.0.1:5174';
+const LOCAL_TTS_BASE = 'http://127.0.0.1:5174';
+const VOICESTUDIO_ELEVEN_BASE = 'http://127.0.0.1:3900/elevenlabs';
 
 let workerInstance: Worker | null = null;
 let reqIdCounter = 1;
@@ -135,39 +213,123 @@ function callWorker(
 }
 
 /**
- * Проверяет, запущен ли на ноутбуке локальный студийный офлайн-движок Silero v5 (48 кГц).
+ * Проверяет локальный аудиосервер «Переплёт TTS» (порт 5174):
+ * поддержку гладких облачных голосов Edge Neural и локального GPU-клонирования на RTX.
  */
-export async function checkLocalSileroAvailable(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  // На внешнем HTTPS (например GitHub Pages) не стучимся в localhost, если браузер блокирует mixed content
+export async function checkLocalTtsHealth(): Promise<LocalTtsServerHealth> {
+  const fallback: LocalTtsServerHealth = {
+    available: false,
+    edgeAvailable: false,
+    gpuCloneAvailable: false,
+    gpuDeviceName: null,
+    gpuModelReady: false,
+    customVoiceReady: false,
+    customVoiceName: null,
+  };
+  if (typeof window === 'undefined') return fallback;
+
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 900);
+  const timeout = window.setTimeout(() => controller.abort(), 1100);
   try {
-    const resp = await fetch(`${LOCAL_SILERO_BASE}/health`, {
+    const resp = await fetch(`${LOCAL_TTS_BASE}/health`, {
       signal: controller.signal,
     });
-    if (!resp.ok) return false;
-    const data = (await resp.json()) as { ok?: boolean };
-    return Boolean(data.ok);
+    if (!resp.ok) return fallback;
+    const data = (await resp.json()) as Partial<LocalTtsServerHealth> & {
+      ok?: boolean;
+      engine?: string;
+    };
+    if (!data.ok) return fallback;
+    return {
+      available: true,
+      edgeAvailable: data.edgeAvailable ?? true,
+      gpuCloneAvailable: Boolean(data.gpuCloneAvailable),
+      gpuDeviceName: data.gpuDeviceName ?? null,
+      gpuModelReady: Boolean(data.gpuModelReady),
+      customVoiceReady: Boolean(data.customVoiceReady),
+      customVoiceName: data.customVoiceName ?? null,
+    };
   } catch {
-    return false;
+    return fallback;
   } finally {
     window.clearTimeout(timeout);
   }
 }
 
-export async function getStoredBrowserVoices(): Promise<string[]> {
+/**
+ * Автообнаружение запущенного рядом приложения VoiceStudio (порт 3900, ElevenLabs-совместимый API).
+ */
+export async function checkLocalVoiceStudioVoices(): Promise<NeuralVoiceOption[]> {
+  if (typeof window === 'undefined') return [];
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 650);
   try {
-    const resp = await callWorker({ type: 'stored' });
-    return resp.type === 'stored-result' ? resp.stored : [];
+    const resp = await fetch(`${VOICESTUDIO_ELEVEN_BASE}/v1/voices`, {
+      signal: controller.signal,
+    });
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as {
+      voices?: Array<{ voice_id: string; name: string }>;
+    };
+    if (!Array.isArray(data.voices) || data.voices.length === 0) return [];
+    return data.voices.slice(0, 12).map((v) => ({
+      id: `voicestudio:${v.voice_id}`,
+      tier: 'voicestudio-local',
+      backendSpeaker: v.voice_id,
+      name: `${v.name}`,
+      subtitle: 'Локальный профиль из приложения VoiceStudio (:3900)',
+      badge: 'VoiceStudio',
+      gender: 'male',
+      chunkMaxChars: 600,
+    }));
   } catch {
     return [];
+  } finally {
+    window.clearTimeout(timeout);
   }
 }
 
-// Кэш сгенерированных WAV Blob в памяти (до 28 фраз), чтобы предзагрузка и перемотка назад работали мгновенно
+/**
+ * Загружает пользовательский образец голоса (.wav, 4–12 сек + текст расшифровки)
+ * для локального GPU-клонирования F5-TTS Russian.
+ */
+export async function uploadCustomCloneVoice(params: {
+  name: string;
+  wavFile: File;
+  refText: string;
+}): Promise<{ ok: boolean; voiceName: string }> {
+  const arrayBuf = await params.wavFile.arrayBuffer();
+  const bytes = new Uint8Array(arrayBuf);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const audioBase64 = btoa(binary);
+
+  const resp = await fetch(`${LOCAL_TTS_BASE}/voices/custom`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: params.name.trim() || 'Мой диктор',
+      audioBase64,
+      refText: params.refText.trim(),
+    }),
+  });
+  const payload = (await resp.json()) as {
+    ok?: boolean;
+    voiceName?: string;
+    error?: string;
+  };
+  if (!resp.ok || !payload.ok) {
+    throw new Error(payload.error || 'Не удалось сохранить образец голоса');
+  }
+  audioCache.clear();
+  return { ok: true, voiceName: payload.voiceName || params.name };
+}
+
+// Кэш сгенерированных аудио-фрагментов в памяти (до 32 блоков) для нулевой задержки между абзацами
 const audioCache = new Map<string, Promise<Blob>>();
-const MAX_AUDIO_CACHE = 28;
+const MAX_AUDIO_CACHE = 32;
 
 function trimCache() {
   while (audioCache.size > MAX_AUDIO_CACHE) {
@@ -178,37 +340,66 @@ function trimCache() {
 }
 
 /**
- * Синтезирует фразу выбранным нейроголосом (Silero 48 кГц или встроенный браузерный VITS WASM)
- * с дедупликацией запросов и кэшированием для бесшовной предзагрузки следующего абзаца.
+ * Синтезирует абзац или смысловую фразу выбранным нейроголосом
+ * (Edge Neural HD, локальный GPU-клон F5-TTS + RUAccent, VoiceStudio :3900 или резервный VITS WASM).
  */
 export function synthesizeNeuralPhrase(
-  rawText: string,
+  normalizedText: string,
   voice: NeuralVoiceOption,
   onDownloadProgress?: (percent: number) => void
 ): Promise<Blob> {
-  const normalized = normalizeRussianForSpeech(rawText);
-  if (!normalized) {
-    return Promise.reject(new Error('Пустая строка для озвучки'));
+  const clean = normalizeRussianForSpeech(normalizedText);
+  if (!clean) {
+    return Promise.reject(new Error('Пустой фрагмент текста для озвучки'));
   }
 
-  const cacheKey = `${voice.id}::${normalized}`;
+  const cacheKey = `${voice.id}::${clean}`;
   const cached = audioCache.get(cacheKey);
   if (cached) {
     return cached;
   }
 
   const job = (async () => {
-    if (voice.tier === 'silero-hd') {
-      const resp = await fetch(`${LOCAL_SILERO_BASE}/tts`, {
+    if (voice.tier === 'edge-neural' || voice.tier === 'f5-gpu') {
+      const resp = await fetch(`${LOCAL_TTS_BASE}/tts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: normalized,
+          engine: voice.tier === 'edge-neural' ? 'edge' : 'f5-gpu',
           voice: voice.backendSpeaker,
+          text: clean,
         }),
       });
       if (!resp.ok) {
-        throw new Error('Локальный движок Silero HD временно недоступен');
+        let msg = 'Аудиосервер временно недоступен';
+        try {
+          const errData = (await resp.json()) as { error?: string };
+          if (errData.error) msg = errData.error;
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+      return await resp.blob();
+    }
+
+    if (voice.tier === 'voicestudio-local') {
+      const resp = await fetch(
+        `${VOICESTUDIO_ELEVEN_BASE}/v1/text-to-speech/${encodeURIComponent(
+          voice.backendSpeaker
+        )}?output_format=mp3_44100_128`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: clean,
+            model_id: 'eleven_multilingual_v2',
+            language_code: 'ru',
+          }),
+        }
+      );
+      if (!resp.ok) {
+        throw new Error('Локальный сервер VoiceStudio (:3900) не ответил');
       }
       return await resp.blob();
     }
@@ -217,7 +408,7 @@ export function synthesizeNeuralPhrase(
       {
         type: 'predict',
         voiceId: voice.backendSpeaker as BrowserNeuralVoiceId,
-        text: normalized,
+        text: clean,
       },
       onDownloadProgress
     );

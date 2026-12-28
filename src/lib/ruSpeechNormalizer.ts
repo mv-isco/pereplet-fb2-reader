@@ -107,8 +107,9 @@ export function normalizeRussianForSpeech(raw: string): string {
     }
   );
 
-  // 5. Аккуратно заменяем длинные тире на паузу с запятой/пробелом, чтобы интонация делала естественный вдох
-  text = text.replace(/\s+[—–]\s+/g, ', — ');
+  // 5. Аккуратно нормализуем тире без добавления лишних запятых, ломающих интонацию
+  text = text.replace(/\s+[—–]\s+/g, ' — ');
+  text = text.replace(/^[-–—]\s*/, '— ');
   text = text.replace(/№\s*(\d+)/g, 'номер $1');
 
   // 6. Восстанавливаем частые однозначные слова с «ё» для браузерного VITS
@@ -121,10 +122,11 @@ export function normalizeRussianForSpeech(raw: string): string {
 }
 
 /**
- * Разбивает длинный книжный абзац на удобные интонационные фразы (по 1–2 предложения, до ~320 символов),
- * чтобы нейросеть сохраняла естественное дыхание и мгновенно начинала воспроизведение первой фразы.
+ * Разбивает книжный абзац на цельные смысловые блоки:
+ * - Для облачных нейросетей (Edge Neural / VoiceStudio) maxLen = 1100 (весь абзац читается единым живым дыханием без склеек).
+ * - Для локальных диффузионных GPU-моделей (F5-TTS RTX) maxLen = 260 (оптимальное окно 15–22 сек для Flow-Matching).
  */
-export function splitIntoSpeechSentences(normalizedText: string, maxLen = 320): string[] {
+export function splitIntoSpeechSentences(normalizedText: string, maxLen = 1100): string[] {
   const clean = normalizedText.trim();
   if (!clean) return [];
   if (clean.length <= maxLen) return [clean];

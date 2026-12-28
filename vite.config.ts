@@ -87,10 +87,28 @@ export default defineConfig({
               },
             },
           },
+          {
+            urlPattern:
+              /^https:\/\/(?:cdnjs\.cloudflare\.com\/ajax\/libs\/onnxruntime-web|cdn\.jsdelivr\.net\/npm\/@diffusionstudio\/piper-wasm)\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pereplet-neural-tts-wasm',
+              expiration: {
+                maxEntries: 25,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
         ],
       },
     }),
   ],
+  optimizeDeps: {
+    exclude: ['@diffusionstudio/vits-web', 'onnxruntime-web'],
+  },
   test: {
     environment: 'jsdom',
     globals: true,

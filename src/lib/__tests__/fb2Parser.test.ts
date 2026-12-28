@@ -12,6 +12,10 @@ import {
   hyphenateRussianWord,
   stripSoftHyphens,
 } from '../ruHyphenator';
+import {
+  normalizeRussianForSpeech,
+  splitIntoSpeechSentences,
+} from '../ruSpeechNormalizer';
 import { lookupOfflineWord } from '../wordDictionary';
 
 /**
@@ -297,5 +301,25 @@ describe('FB2 Parser & Encoding Auto-Detection', () => {
 
     const hit3 = lookupOfflineWord('гладилкой');
     expect(hit3?.word).toBe('гладилка');
+  });
+
+  it('нормализует русский литературный текст для нейроголоса (убирает сноски [1], раскрывает римские главы и века, делит фразы)', () => {
+    const raw =
+      'Глава II. В тканевом переплете[1] XIX — начала XX века еще хранился теплый свет.';
+    const speech = normalizeRussianForSpeech(raw);
+
+    expect(speech).not.toContain('[1]');
+    expect(speech).toContain('Глава вторая');
+    expect(speech).toContain('переплёте');
+    expect(speech).toContain('девятнадцатого');
+    expect(speech).toContain('двадцатого века');
+    expect(speech).toContain('ещё');
+    expect(speech).toContain('тёплый');
+
+    const sentences = splitIntoSpeechSentences(
+      'Первое предложение в абзаце. Второе длинное предложение о тихом вечернем чтении под лампой.',
+      45
+    );
+    expect(sentences).toHaveLength(2);
   });
 });

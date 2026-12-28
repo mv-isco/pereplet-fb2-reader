@@ -7,3 +7,6 @@ Thumbs.db
 coverage
 .vite
 *.tsbuildinfo
+tts-server/.venv
+tts-server/models/*.pt
+tts-server/__pycache__

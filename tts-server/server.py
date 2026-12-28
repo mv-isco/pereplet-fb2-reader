@@ -442,6 +442,56 @@ class PerepletTtsHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            gpu_status = (
+                f"{GPU_DEVICE_NAME} — {'модель прогрета и готова' if _F5_STATE['ready'] else 'прогревается…'}"
+                if (HAS_F5_PACKAGES and HAS_CUDA)
+                else "не активна"
+            )
+            html = f"""<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Переплёт TTS — Аудиосервер активен</title>
+  <style>
+    body {{
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: #F6F1E7; color: #2C241E;
+      font-family: "Golos Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }}
+    .card {{
+      max-width: 460px; margin: 24px; padding: 28px 32px; border-radius: 20px;
+      background: #ECE4D5; box-shadow: 0 18px 42px rgba(44, 36, 30, 0.10);
+    }}
+    h1 {{ margin: 0 0 10px; font-size: 20px; }}
+    p {{ margin: 8px 0; font-size: 14px; line-height: 1.55; color: #5C4F42; }}
+    .ok {{ color: #2C241E; font-weight: 600; }}
+    a.btn {{
+      display: inline-block; margin-top: 18px; padding: 11px 20px; border-radius: 999px;
+      background: #B05A36; color: #FAF6F0; text-decoration: none; font-size: 14px; font-weight: 600;
+    }}
+    a.btn:hover {{ opacity: 0.92; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Аудиосервер «Переплёт TTS» работает</h1>
+    <p>Онлайн-голоса <b>Edge Neural HD</b> (Дмитрий, Светлана): <span class="ok">Подключены</span></p>
+    <p>Локальный GPU-движок <b>F5-TTS + RUAccent</b>: <span class="ok">{gpu_status}</span></p>
+    <p>Сама читалка книг открывается на порту <b>5173</b>:</p>
+    <a class="btn" href="http://localhost:5173/">Открыть читалку «Переплёт» →</a>
+  </div>
+</body>
+</html>""".encode("utf-8")
+            self.send_response(200)
+            self._send_cors()
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+            return
+
         if self.path.startswith("/health"):
             custom_meta = get_custom_voice_meta()
             self._send_json(

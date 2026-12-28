@@ -5,12 +5,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { BookBlocksRenderer } from '../../components/BookBlocksRenderer';
+import { parseAnyBookBuffer } from '../bookImporter';
 import { decodeFb2Buffer, parseFb2FileBuffer, parseFb2Xml } from '../fb2Parser';
 import {
   hyphenateRussianText,
   hyphenateRussianWord,
   stripSoftHyphens,
 } from '../ruHyphenator';
+import { lookupOfflineWord } from '../wordDictionary';
 
 /**
  * Кодирует строку с кириллицей и ASCII в байты windows-1251 для честной проверки TextDecoder.
@@ -227,5 +229,73 @@ describe('FB2 Parser & Encoding Auto-Detection', () => {
     const sentence = hyphenateRussianText('Неразрезанными страницами старого переплёта.');
     expect(sentence).toContain('\u00AD');
     expect(stripSoftHyphens(sentence)).toBe('Неразрезанными страницами старого переплёта.');
+  });
+
+  it('парсит книги формата .epub через универсальный импортёр', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'META-INF/container.xml',
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+        <rootfiles>
+          <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+        </rootfiles>
+      </container>`
+    );
+    zip.file(
+      'OEBPS/content.opf',
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <dc:title>Капитанская дочка</dc:title>
+          <dc:creator>Александр Пушкин</dc:creator>
+          <dc:language>ru</dc:language>
+        </metadata>
+        <manifest>
+          <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+        </manifest>
+        <spine>
+          <itemref idref="ch1"/>
+        </spine>
+      </package>`
+    );
+    zip.file(
+      'OEBPS/ch1.xhtml',
+      `<html><body><h1>Глава I. Сержант гвардии</h1><p>Отец мой Андрей Петрович Гринёв в молодости своей служил при графе Минихе.</p></body></html>`
+    );
+
+    const epubBuf = await zip.generateAsync({ type: 'arraybuffer' });
+    const parsed = await parseAnyBookBuffer(epubBuf, 'pushkin.epub');
+
+    expect(parsed.meta.format).toBe('epub');
+    expect(parsed.meta.title).toBe('Капитанская дочка');
+    expect(parsed.meta.author).toBe('Александр Пушкин');
+    expect(parsed.content.toc[0]?.title).toBe('Глава I. Сержант гвардии');
+    expect(parsed.content.blocks.some((b) => b.plainText.includes('Андрей Петрович'))).toBe(true);
+  });
+
+  it('парсит русские .txt файлы в кодировке windows-1251 с разбивкой на главы', async () => {
+    const txtWin1251 = encodeWindows1251(
+      `Глава 1. Утро\n\nСолнце тихо поднималось над старым садом.\n\nГлава 2. Вечер\n\nВ библиотеке зажгли зелёную лампу.`
+    );
+    const parsed = await parseAnyBookBuffer(txtWin1251, 'Иван Тургенев - Записки.txt');
+
+    expect(parsed.meta.format).toBe('txt');
+    expect(parsed.meta.author).toBe('Иван Тургенев');
+    expect(parsed.meta.title).toBe('Записки');
+    expect(parsed.content.toc).toHaveLength(2);
+    expect(parsed.content.toc[1]?.title).toBe('Глава 2. Вечер');
+  });
+
+  it('находит редкие книжные слова во встроенном офлайн-словаре даже в косвенных падежах', () => {
+    const hit1 = lookupOfflineWord('коленкора');
+    expect(hit1?.word).toBe('коленкор');
+    expect(hit1?.definition).toContain('хлопчатобумажная ткань');
+
+    const hit2 = lookupOfflineWord('верже');
+    expect(hit2?.word).toBe('верже');
+
+    const hit3 = lookupOfflineWord('гладилкой');
+    expect(hit3?.word).toBe('гладилка');
   });
 });

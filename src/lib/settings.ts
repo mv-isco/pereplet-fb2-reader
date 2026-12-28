@@ -1,4 +1,4 @@
-import { BookshelfSort, ReaderSettings } from '../types/book';
+import { BookshelfSort, ReaderSettings, ThemeId } from '../types/book';
 
 const SETTINGS_STORAGE_KEY = 'pereplet_reader_settings_v1';
 const SORT_STORAGE_KEY = 'pereplet_bookshelf_sort_v1';
@@ -14,7 +14,23 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   dropCap: true,
   readingMode: 'scroll',
   twoPageSpread: true,
+  chapterPageBreak: true,
+  paperPageMarkers: true,
+  warmthLevel: 0,
+  autoNightTheme: false,
+  focusMode: false,
+  libraryViewMode: 'grid',
 };
+
+export function resolveEffectiveTheme(settings: ReaderSettings): ThemeId {
+  if (!settings.autoNightTheme) return settings.theme;
+  const hour = new Date().getHours();
+  const isNight = hour >= 21 || hour < 7;
+  if (isNight) {
+    return settings.theme === 'dark-chocolate' ? 'dark-chocolate' : 'cozy-evening';
+  }
+  return settings.theme === 'parchment' ? 'parchment' : 'warm-paper';
+}
 
 export function loadReaderSettings(): ReaderSettings {
   try {

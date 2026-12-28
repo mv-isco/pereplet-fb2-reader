@@ -261,6 +261,46 @@
   break-after: avoid;
 }
 
+.book-paged-columns .book-chapter-break {
+  break-before: column;
+  -webkit-column-break-before: always;
+}
+
+/* Режим концентрации («Линейка чтения») */
+.book-focus-mode > [data-block-index] {
+  opacity: 0.34;
+  transition: opacity 220ms ease;
+}
+
+.book-focus-mode > [data-block-index][data-focus-active='true'],
+.book-focus-mode > [data-block-index][data-tts-active='true'],
+.book-focus-mode > [data-block-index]:hover {
+  opacity: 1;
+}
+
+/* Подсветка озвучиваемого вслух абзаца (TTS) */
+[data-tts-active='true'] {
+  background-color: var(--accent-soft);
+  border-radius: 8px;
+  box-shadow:
+    -8px 0 0 0 var(--accent-soft),
+    8px 0 0 0 var(--accent-soft);
+}
+
+/* Тактильный бумажный лист / разворот в режиме «Страницы» */
+.book-sheet-surface {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    var(--shadow-soft),
+    3px 0 0 -1px var(--bg-panel),
+    4px 0 0 -1px var(--border-strong),
+    6px 0 0 -2px var(--bg-panel),
+    7px 0 0 -2px var(--border-subtle),
+    -3px 0 0 -1px var(--bg-panel),
+    -4px 0 0 -1px var(--border-strong);
+}
+
 /* Стилизация ползунка прогресса */
 input[type='range'].book-slider {
   -webkit-appearance: none;

@@ -273,6 +273,10 @@ interface BookBlocksRendererProps {
   binaries: Record<string, string>;
   dropCap: boolean;
   hyphens: boolean;
+  chapterPageBreak?: boolean;
+  paperPageMap?: Map<number, number>;
+  focusedBlockIndex?: number | null;
+  ttsBlockIndex?: number | null;
   highlightsByBlock?: Map<number, HighlightItem[]>;
   pulsedBlockIndex?: number | null;
   onOpenFootnote: (noteId: string, anchorEl: HTMLElement) => void;
@@ -287,6 +291,10 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
     binaries,
     dropCap,
     hyphens,
+    chapterPageBreak = false,
+    paperPageMap,
+    focusedBlockIndex,
+    ttsBlockIndex,
     highlightsByBlock,
     pulsedBlockIndex,
     onOpenFootnote,
@@ -294,10 +302,15 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
     onOpenImage,
     onOpenNotesDrawer,
   }) => {
+    let seenFirstMainChapter = false;
+
     return (
       <>
         {blocks.map((block) => {
           const isPulsed = pulsedBlockIndex === block.index;
+          const isFocused = focusedBlockIndex === block.index;
+          const isTts = ttsBlockIndex === block.index;
+          const paperPageNum = paperPageMap?.get(block.index);
           const blockHighlights = highlightsByBlock?.get(block.index);
           const noteItems = blockHighlights?.filter((h) => h.note && h.note.trim());
 
@@ -305,17 +318,26 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
             'data-block-index': block.index,
             'data-section-id': block.sectionId,
             'data-anchor-id': 'anchorId' in block ? block.anchorId : undefined,
+            'data-focus-active': isFocused ? 'true' : undefined,
+            'data-tts-active': isTts ? 'true' : undefined,
           };
 
           switch (block.type) {
             case 'title': {
               const isBookHeader = block.level === 0;
               const isMainChapter = block.level === 1;
+              const shouldBreakBefore =
+                chapterPageBreak && isMainChapter && seenFirstMainChapter;
+              if (isMainChapter) {
+                seenFirstMainChapter = true;
+              }
               return (
                 <header
                   key={block.index}
                   {...commonAttrs}
                   className={`book-heading-keep text-center ${
+                    shouldBreakBefore ? 'book-chapter-break pt-4' : ''
+                  } ${
                     isBookHeader
                       ? 'mb-10 mt-4'
                       : isMainChapter
@@ -386,12 +408,20 @@ export const BookBlocksRenderer: React.FC<BookBlocksRendererProps> = React.memo(
                 <p
                   key={block.index}
                   {...commonAttrs}
-                  className={`book-paragraph ${
+                  className={`book-paragraph relative ${
                     block.isFirstInSection ? 'book-paragraph--first' : ''
                   } ${enableDropCap ? 'book-dropcap' : ''} ${
                     isPulsed ? 'book-search-target-pulse' : ''
                   }`}
                 >
+                  {paperPageNum && (
+                    <span
+                      aria-label={`Условная бумажная страница ${paperPageNum}`}
+                      className="pointer-events-none select-none font-sans text-[10px] tabular-nums text-paper-muted/60 xl:absolute xl:-right-16 xl:top-1 xl:w-12 xl:text-left max-xl:mr-2 max-xl:inline-block max-xl:rounded max-xl:bg-paper-panel/70 max-xl:px-1.5 max-xl:py-0.2 max-xl:indent-0"
+                    >
+                      с. {paperPageNum}
+                    </span>
+                  )}
                   <InlineRenderer
                     nodes={block.content}
                     binaries={binaries}

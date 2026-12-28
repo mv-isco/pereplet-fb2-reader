@@ -41,6 +41,17 @@ export default defineConfig({
             purpose: 'any',
           },
         ],
+        file_handlers: [
+          {
+            action: './',
+            accept: {
+              'application/x-fictionbook+xml': ['.fb2'],
+              'application/epub+zip': ['.epub'],
+              'application/zip': ['.fb2.zip', '.zip'],
+              'text/plain': ['.txt'],
+            },
+          },
+        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,fb2,woff2}'],

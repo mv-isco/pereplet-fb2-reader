@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, BookPlus, CheckCircle2, X } from 'lucide-react';
 import {
   BookContent,
@@ -8,6 +8,7 @@ import {
   HighlightColor,
   HighlightItem,
   LibraryBackupPayload,
+  LibraryViewMode,
   ReaderSettings,
   ThemeId,
 } from './types/book';
@@ -26,18 +27,21 @@ import {
   removeHighlight,
   resetBookProgress,
   saveParsedBook,
+  updateBookMetadata,
   updateBookProgress,
   updateHighlightNote,
 } from './lib/db';
-import { parseFb2FileBuffer } from './lib/fb2Parser';
+import { parseAnyBookBuffer } from './lib/bookImporter';
 import {
   loadBookshelfSort,
   loadReaderSettings,
+  resolveEffectiveTheme,
   saveBookshelfSort,
   saveReaderSettings,
 } from './lib/settings';
 import { applyThemeToDocument } from './lib/themes';
 import { PaperTexture } from './components/PaperTexture';
+import { BookMetadataPatch } from './components/BookDetailsModal';
 import { BookshelfView } from './components/BookshelfView';
 import { ReaderView } from './components/ReaderView';
 
@@ -46,10 +50,28 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+interface LaunchQueueFileHandle {
+  getFile: () => Promise<File>;
+}
+
+interface LaunchQueueParams {
+  files?: LaunchQueueFileHandle[];
+}
+
+declare global {
+  interface Window {
+    launchQueue?: {
+      setConsumer: (consumer: (params: LaunchQueueParams) => void | Promise<void>) => void;
+    };
+  }
+}
+
+const SUPPORTED_BOOK_EXT = ['.fb2', '.zip', '.epub', '.txt'];
+
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<ReaderSettings>(() => {
     const loaded = loadReaderSettings();
-    applyThemeToDocument(loaded.theme);
+    applyThemeToDocument(resolveEffectiveTheme(loaded));
     return loaded;
   });
   const [sortBy, setSortBy] = useState<BookshelfSort>(() => loadBookshelfSort());
@@ -60,7 +82,6 @@ export const App: React.FC = () => {
     null
   );
 
-  // Открытая книга
   const [activeBook, setActiveBook] = useState<{
     meta: BookMeta;
     content: BookContent;
@@ -69,8 +90,17 @@ export const App: React.FC = () => {
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
   const [highlights, setHighlights] = useState<HighlightItem[]>([]);
 
-  // Установка PWA в один клик
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  const allShelves = useMemo(() => {
+    const set = new Set<string>();
+    for (const b of books) {
+      for (const s of b.shelves ?? []) {
+        if (s.trim()) set.add(s.trim());
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ru'));
+  }, [books]);
 
   useEffect(() => {
     const onBeforeInstall = (e: Event) => {
@@ -110,7 +140,6 @@ export const App: React.FC = () => {
     }
   }, [installPrompt]);
 
-  // Глобальный Drag-and-Drop
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const dragDepthRef = useRef(0);
 
@@ -120,7 +149,8 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    applyThemeToDocument(settings.theme);
+    const effective = resolveEffectiveTheme(settings);
+    applyThemeToDocument(effective);
     saveReaderSettings(settings);
   }, [settings]);
 
@@ -141,7 +171,11 @@ export const App: React.FC = () => {
   }, []);
 
   const handleChangeTheme = useCallback((theme: ThemeId) => {
-    setSettings((prev) => ({ ...prev, theme }));
+    setSettings((prev) => ({ ...prev, theme, autoNightTheme: false }));
+  }, []);
+
+  const handleChangeViewMode = useCallback((libraryViewMode: LibraryViewMode) => {
+    setSettings((prev) => ({ ...prev, libraryViewMode }));
   }, []);
 
   const handleChangeSort = useCallback((nextSort: BookshelfSort) => {
@@ -190,7 +224,7 @@ export const App: React.FC = () => {
   );
 
   const handleImportFiles = useCallback(
-    async (fileList: FileList | File[]) => {
+    async (fileList: FileList | File[], autoOpenSingle = false) => {
       const files = Array.from(fileList);
       if (files.length === 0) return;
 
@@ -201,19 +235,19 @@ export const App: React.FC = () => {
       try {
         for (const file of files) {
           const lower = file.name.toLowerCase();
-          if (!lower.endsWith('.fb2') && !lower.endsWith('.zip')) {
+          if (!SUPPORTED_BOOK_EXT.some((ext) => lower.endsWith(ext))) {
             throw new Error(
-              `Файл «${file.name}» не является книгой .fb2 или .fb2.zip.`
+              `Формат файла «${file.name}» не поддерживается. Выберите .fb2, .fb2.zip, .epub или .txt.`
             );
           }
           const buffer = await file.arrayBuffer();
-          const parsed = await parseFb2FileBuffer(buffer, file.name);
+          const parsed = await parseAnyBookBuffer(buffer, file.name);
           const savedMeta = await saveParsedBook(parsed);
           lastImportedId = savedMeta.id;
         }
         await refreshBooks();
 
-        if (files.length === 1 && lastImportedId && activeBook) {
+        if (files.length === 1 && lastImportedId && (activeBook || autoOpenSingle)) {
           await openBookById(lastImportedId);
         }
       } catch (err) {
@@ -221,7 +255,7 @@ export const App: React.FC = () => {
           'error',
           err instanceof Error
             ? err.message
-            : 'Не удалось прочитать файл книги. Проверьте формат .fb2 или .fb2.zip.'
+            : 'Не удалось прочитать файл книги. Проверьте целостность файла.'
         );
       } finally {
         setIsImporting(false);
@@ -229,6 +263,25 @@ export const App: React.FC = () => {
     },
     [refreshBooks, activeBook, openBookById, showNotice]
   );
+
+  // Открытие книг двойным кликом из Проводника ОС (PWA File Handling API)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.launchQueue) return;
+    window.launchQueue.setConsumer(async (launchParams) => {
+      if (!launchParams.files || launchParams.files.length === 0) return;
+      const loadedFiles: File[] = [];
+      for (const handle of launchParams.files) {
+        try {
+          loadedFiles.push(await handle.getFile());
+        } catch {
+          // ignore inaccessible handle
+        }
+      }
+      if (loadedFiles.length > 0) {
+        await handleImportFiles(loadedFiles, true);
+      }
+    });
+  }, [handleImportFiles]);
 
   const handleLoadSampleBook = useCallback(async () => {
     setIsImporting(true);
@@ -239,7 +292,7 @@ export const App: React.FC = () => {
         throw new Error('Не удалось загрузить демонстрационную книгу.');
       }
       const buffer = await resp.arrayBuffer();
-      const parsed = await parseFb2FileBuffer(buffer, 'sample.fb2');
+      const parsed = await parseAnyBookBuffer(buffer, 'sample.fb2');
       await saveParsedBook(parsed);
       await refreshBooks();
     } catch (err) {
@@ -251,6 +304,17 @@ export const App: React.FC = () => {
       setIsImporting(false);
     }
   }, [refreshBooks, showNotice]);
+
+  const handleUpdateBookMetadata = useCallback(
+    async (bookId: string, patch: BookMetadataPatch) => {
+      const updated = await updateBookMetadata(bookId, patch);
+      if (updated && activeBook?.meta.id === bookId) {
+        setActiveBook((prev) => (prev ? { ...prev, meta: updated } : null));
+      }
+      await refreshBooks();
+    },
+    [activeBook, refreshBooks]
+  );
 
   const handleResetBookProgress = useCallback(
     async (bookId: string) => {
@@ -333,7 +397,10 @@ export const App: React.FC = () => {
       });
       const updated = await getHighlightsForBook(activeBook.meta.id);
       setHighlights(updated);
-      showNotice('success', data.note ? 'Цитата и заметка сохранены.' : 'Цитата отмечена в конспекте.');
+      showNotice(
+        'success',
+        data.note ? 'Цитата и заметка сохранены.' : 'Цитата отмечена в конспекте.'
+      );
     },
     [activeBook, showNotice]
   );
@@ -371,7 +438,7 @@ export const App: React.FC = () => {
       a.download = `pereplet-backup-${dateStr}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
-      showNotice('success', 'Резервная копия прогресса, закладок и цитат сохранена.');
+      showNotice('success', 'Резервная копия прогресса, полок, закладок и цитат сохранена.');
     } catch {
       showNotice('error', 'Не удалось сформировать резервную копию.');
     }
@@ -387,10 +454,7 @@ export const App: React.FC = () => {
         }
         const count = await importLibraryBackup(parsed);
         await refreshBooks();
-        showNotice(
-          'success',
-          `Восстановлены данные для ${count} кн. из резервной копии.`
-        );
+        showNotice('success', `Восстановлены данные для ${count} кн. из резервной копии.`);
       } catch (err) {
         showNotice(
           'error',
@@ -448,6 +512,8 @@ export const App: React.FC = () => {
     };
   }, [handleImportFiles]);
 
+  const effectiveTheme = resolveEffectiveTheme(settings);
+
   return (
     <>
       <PaperTexture />
@@ -457,11 +523,13 @@ export const App: React.FC = () => {
           key={activeBook.meta.id}
           meta={activeBook.meta}
           content={activeBook.content}
-          settings={settings}
+          allShelves={allShelves}
+          settings={{ ...settings, theme: effectiveTheme }}
           bookmarks={bookmarks}
           highlights={highlights}
           onBackToShelf={handleBackToShelf}
           onUpdateSettings={handleUpdateSettings}
+          onUpdateBookMetadata={handleUpdateBookMetadata}
           onSaveProgress={handleSaveProgress}
           onResetProgress={handleResetBookProgress}
           onDeleteBook={handleDeleteBook}
@@ -474,17 +542,21 @@ export const App: React.FC = () => {
       ) : (
         <BookshelfView
           books={books}
+          allShelves={allShelves}
           isLoading={isLoadingLibrary}
           isImporting={isImporting}
-          theme={settings.theme}
+          theme={effectiveTheme}
           sortBy={sortBy}
+          viewMode={settings.libraryViewMode}
           canInstallPwa={Boolean(installPrompt)}
           onInstallPwa={handleInstallPwa}
           onChangeTheme={handleChangeTheme}
           onChangeSort={handleChangeSort}
+          onChangeViewMode={handleChangeViewMode}
           onSelectBook={openBookById}
-          onImportFiles={handleImportFiles}
+          onImportFiles={(files) => handleImportFiles(files, false)}
           onLoadSampleBook={handleLoadSampleBook}
+          onUpdateBookMetadata={handleUpdateBookMetadata}
           onResetBookProgress={handleResetBookProgress}
           onDeleteBook={handleDeleteBook}
           onExportBackup={handleExportBackup}
@@ -492,7 +564,6 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* Полупрозрачная подсветка зоны сброса Drag-and-Drop */}
       {isDraggingFile && (
         <div
           aria-live="polite"
@@ -507,13 +578,12 @@ export const App: React.FC = () => {
               Отпустите файл, чтобы поставить книгу на полку
             </p>
             <p className="mt-2 text-sm text-paper-muted">
-              Поддерживаются форматы .fb2 и .fb2.zip в любой кодировке
+              Поддерживаются форматы .fb2, .fb2.zip, .epub и .txt
             </p>
           </div>
         </div>
       )}
 
-      {/* Ненавязчивое уведомление (успех или ошибка) */}
       {notice && (
         <div
           role={notice.kind === 'error' ? 'alert' : 'status'}

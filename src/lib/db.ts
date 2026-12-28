@@ -235,6 +235,32 @@ export async function resetBookProgress(id: string): Promise<void> {
   });
 }
 
+export async function updateBookMetadata(
+  id: string,
+  patch: Partial<
+    Pick<
+      BookMeta,
+      | 'title'
+      | 'author'
+      | 'sequenceName'
+      | 'sequenceNumber'
+      | 'annotation'
+      | 'coverDataUrl'
+      | 'shelves'
+    >
+  >
+): Promise<BookMeta | undefined> {
+  const db = await getDb();
+  const existing = await db.get('books-meta', id);
+  if (!existing) return undefined;
+  const updated: BookMeta = {
+    ...existing,
+    ...patch,
+  };
+  await db.put('books-meta', updated);
+  return updated;
+}
+
 export async function deleteBook(id: string): Promise<void> {
   const db = await getDb();
   const [bookmarks, highlights] = await Promise.all([
@@ -331,6 +357,7 @@ export async function exportLibraryBackup(): Promise<LibraryBackupPayload> {
       currentBlockIndex: b.currentBlockIndex,
       currentSectionId: b.currentSectionId,
       currentSectionTitle: b.currentSectionTitle,
+      shelves: b.shelves,
     })),
     bookmarks: bookmarks
       .filter((bm) => byId.has(bm.bookId))
@@ -372,6 +399,7 @@ export async function importLibraryBackup(payload: LibraryBackupPayload): Promis
         currentBlockIndex: bp.currentBlockIndex,
         currentSectionId: bp.currentSectionId ?? target.currentSectionId,
         currentSectionTitle: bp.currentSectionTitle ?? target.currentSectionTitle,
+        shelves: bp.shelves ?? target.shelves,
       });
     }
   }

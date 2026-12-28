@@ -3,6 +3,7 @@ import {
   AlignJustify,
   AlignLeft,
   BookOpen,
+  Flame,
   Minus,
   Plus,
   ScrollText,
@@ -61,40 +62,40 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
       aria-modal="true"
       aria-label="Настройки чтения"
       onClick={(e) => e.stopPropagation()}
-      className="fixed inset-x-0 bottom-0 z-50 max-h-[54vh] overflow-y-auto rounded-t-3xl border-t border-paper-borderStrong bg-paper-elevated p-4 pb-6 shadow-floating sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-16 sm:max-h-[calc(100vh-5.5rem)] sm:w-[23.5rem] sm:rounded-3xl sm:border sm:p-5"
+      className="fixed inset-x-0 bottom-0 z-50 max-h-[58vh] overflow-y-auto rounded-t-3xl border-t border-paper-borderStrong bg-paper-elevated p-4 pb-6 shadow-floating sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-16 sm:max-h-[calc(100vh-5.5rem)] sm:w-[24rem] sm:rounded-3xl sm:border sm:p-5"
     >
-      {/* Шапка и переключатель 2 вкладок */}
-      <div className="mb-3.5 flex items-center justify-between gap-3">
+      {/* Всегда видимый переключатель «Свиток / Страницы» на самом видном месте сверху */}
+      <div className="mb-3 flex items-center justify-between gap-2">
         <div
-          role="tablist"
-          aria-label="Разделы настроек"
+          role="group"
+          aria-label="Режим чтения"
           className="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-paper-panel p-1"
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === 'appearance'}
-            onClick={() => setTab('appearance')}
-            className={`min-h-[36px] rounded-lg px-3 text-xs font-medium transition-all ${
-              tab === 'appearance'
+            aria-pressed={settings.readingMode === 'scroll'}
+            onClick={() => onUpdate({ readingMode: 'scroll' })}
+            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-all ${
+              settings.readingMode === 'scroll'
                 ? 'bg-paper-elevated text-paper-accent shadow-warm'
                 : 'text-paper-muted hover:text-paper-text'
             }`}
           >
-            Свет и шрифт
+            <ScrollText className="h-3.5 w-3.5" />
+            <span>Свиток</span>
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === 'layout'}
-            onClick={() => setTab('layout')}
-            className={`min-h-[36px] rounded-lg px-3 text-xs font-medium transition-all ${
-              tab === 'layout'
+            aria-pressed={settings.readingMode === 'paged'}
+            onClick={() => onUpdate({ readingMode: 'paged' })}
+            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-all ${
+              settings.readingMode === 'paged'
                 ? 'bg-paper-elevated text-paper-accent shadow-warm'
                 : 'text-paper-muted hover:text-paper-text'
             }`}
           >
-            Страница
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Страницы</span>
           </button>
         </div>
 
@@ -108,22 +109,53 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
         </button>
       </div>
 
+      {/* Вкладки разделов */}
+      <div
+        role="tablist"
+        aria-label="Разделы настроек"
+        className="mb-4 grid grid-cols-2 gap-1 border-b border-paper-border pb-3"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'appearance'}
+          onClick={() => setTab('appearance')}
+          className={`min-h-[34px] rounded-lg px-3 text-xs font-medium transition-colors ${
+            tab === 'appearance'
+              ? 'bg-paper-accentSoft text-paper-accent'
+              : 'text-paper-muted hover:bg-paper-panel hover:text-paper-text'
+          }`}
+        >
+          Свет и шрифт
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'layout'}
+          onClick={() => setTab('layout')}
+          className={`min-h-[34px] rounded-lg px-3 text-xs font-medium transition-colors ${
+            tab === 'layout'
+              ? 'bg-paper-accentSoft text-paper-accent'
+              : 'text-paper-muted hover:bg-paper-panel hover:text-paper-text'
+          }`}
+        >
+          Вёрстка и фокус
+        </button>
+      </div>
+
       {tab === 'appearance' ? (
         <div className="space-y-4">
           {/* 1. Освещение и бумага */}
           <div>
-            <span className="mb-2 block text-xs font-medium text-paper-muted">
-              Освещение и бумага
-            </span>
             <div className="grid grid-cols-2 gap-2">
               {THEMES.map((t) => {
-                const active = settings.theme === t.id;
+                const active = settings.theme === t.id && !settings.autoNightTheme;
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => onUpdate({ theme: t.id })}
-                    className={`flex min-h-[42px] items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition-all ${
+                    onClick={() => onUpdate({ theme: t.id, autoNightTheme: false })}
+                    className={`flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium transition-all ${
                       active
                         ? 'ring-2 ring-paper-accent shadow-warm'
                         : 'opacity-90 hover:opacity-100'
@@ -146,6 +178,35 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                 );
               })}
             </div>
+
+            {/* Тёплый янтарный фильтр и авто-ночь */}
+            <div className="mt-3 rounded-2xl bg-paper-panel/60 px-3 py-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-paper-text">
+                  <Flame className="h-3.5 w-3.5 text-paper-accent" />
+                  <span>Тёплый свет лампы</span>
+                </span>
+                <span className="tabular-nums text-paper-muted">{settings.warmthLevel}%</span>
+              </div>
+              <input
+                type="range"
+                aria-label="Тёплый вечерний фильтр"
+                min={0}
+                max={60}
+                step={5}
+                value={settings.warmthLevel}
+                onChange={(e) => onUpdate({ warmthLevel: Number(e.target.value) })}
+                className="book-slider mt-2 w-full"
+              />
+              <div className="mt-1">
+                <ToggleSwitch
+                  label="Авто-тема по времени суток"
+                  description="Днём светлая бумага, после 21:00 — вечерняя"
+                  checked={settings.autoNightTheme}
+                  onChange={(val) => onUpdate({ autoNightTheme: val })}
+                />
+              </div>
+            </div>
           </div>
 
           {/* 2. Размер шрифта */}
@@ -157,7 +218,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                 disabled={settings.fontSize <= 14}
                 onClick={() => onUpdate({ fontSize: Math.max(14, settings.fontSize - 1) })}
                 aria-label="Уменьшить шрифт"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-paper-border bg-paper-elevated text-paper-text hover:bg-paper-hover disabled:opacity-40"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-paper-border bg-paper-elevated text-paper-text hover:bg-paper-hover disabled:opacity-40"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
@@ -169,14 +230,14 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                 disabled={settings.fontSize >= 30}
                 onClick={() => onUpdate({ fontSize: Math.min(30, settings.fontSize + 1) })}
                 aria-label="Увеличить шрифт"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-paper-border bg-paper-elevated text-paper-text hover:bg-paper-hover disabled:opacity-40"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-paper-border bg-paper-elevated text-paper-text hover:bg-paper-hover disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          {/* 3. Гарнитуры без визуального шума */}
+          {/* 3. Гарнитуры */}
           <div>
             <span className="mb-1.5 block text-xs font-medium text-paper-muted">
               Мягкие гарнитуры
@@ -190,7 +251,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                     type="button"
                     onClick={() => onUpdate({ fontFamily: f.id })}
                     style={{ fontFamily: f.cssFamily }}
-                    className={`flex min-h-[40px] items-center justify-between rounded-xl border px-3 py-1.5 text-left text-[13px] transition-colors ${
+                    className={`flex min-h-[38px] items-center justify-between rounded-xl border px-3 py-1.5 text-left text-[13px] transition-colors ${
                       active
                         ? 'border-paper-accent bg-paper-accentSoft font-semibold text-paper-text'
                         : 'border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover'
@@ -215,7 +276,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                     type="button"
                     onClick={() => onUpdate({ fontFamily: f.id })}
                     style={{ fontFamily: f.cssFamily }}
-                    className={`flex min-h-[40px] items-center justify-between rounded-xl border px-3 py-1.5 text-left text-[13px] transition-colors ${
+                    className={`flex min-h-[38px] items-center justify-between rounded-xl border px-3 py-1.5 text-left text-[13px] transition-colors ${
                       active
                         ? 'border-paper-accent bg-paper-accentSoft font-semibold text-paper-text'
                         : 'border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover'
@@ -230,49 +291,26 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* 1. Режим чтения */}
-          <div>
-            <span className="mb-2 block text-xs font-medium text-paper-muted">Подача текста</span>
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-paper-panel p-1">
-              <button
-                type="button"
-                onClick={() => onUpdate({ readingMode: 'scroll' })}
-                className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-medium transition-all ${
-                  settings.readingMode === 'scroll'
-                    ? 'bg-paper-elevated text-paper-accent shadow-warm'
-                    : 'text-paper-muted hover:text-paper-text'
-                }`}
-              >
-                <ScrollText className="h-3.5 w-3.5" />
-                <span>Свиток</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdate({ readingMode: 'paged' })}
-                className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-medium transition-all ${
-                  settings.readingMode === 'paged'
-                    ? 'bg-paper-elevated text-paper-accent shadow-warm'
-                    : 'text-paper-muted hover:text-paper-text'
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Страницы</span>
-              </button>
-            </div>
-
-            {settings.readingMode === 'paged' && (
-              <div className="mt-2 hidden sm:block">
+        <div className="space-y-3.5">
+          {/* Опции разворота для режима «Страницы» */}
+          {settings.readingMode === 'paged' && (
+            <div className="rounded-2xl bg-paper-panel/60 px-2 py-1">
+              <div className="hidden sm:block">
                 <ToggleSwitch
                   label="Книжный разворот (2 страницы)"
                   checked={settings.twoPageSpread}
                   onChange={(val) => onUpdate({ twoPageSpread: val })}
                 />
               </div>
-            )}
-          </div>
+              <ToggleSwitch
+                label="Начинать главы с новой страницы"
+                checked={settings.chapterPageBreak}
+                onChange={(val) => onUpdate({ chapterPageBreak: val })}
+              />
+            </div>
+          )}
 
-          {/* 2. Интерлиньяж и ширина колонки */}
+          {/* Интерлиньяж и ширина колонки */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-paper-muted">Межстрочный интервал</span>
@@ -286,7 +324,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                     })
                   }
                   aria-label="Уменьшить интервал"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -302,7 +340,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                     })
                   }
                   aria-label="Увеличить интервал"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -319,7 +357,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                     onUpdate({ columnWidth: Math.max(520, settings.columnWidth - 40) })
                   }
                   aria-label="Сузить колонку"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -333,7 +371,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
                     onUpdate({ columnWidth: Math.min(920, settings.columnWidth + 40) })
                   }
                   aria-label="Расширить колонку"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-paper-border bg-paper-panel text-paper-text hover:bg-paper-hover disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -341,14 +379,14 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
             </div>
           </div>
 
-          {/* 3. Выключка */}
+          {/* Выключка */}
           <div>
-            <span className="mb-2 block text-xs font-medium text-paper-muted">Выключка строк</span>
+            <span className="mb-1.5 block text-xs font-medium text-paper-muted">Выключка строк</span>
             <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-paper-panel p-1">
               <button
                 type="button"
                 onClick={() => onUpdate({ textAlign: 'justify' })}
-                className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-medium transition-all ${
+                className={`flex min-h-[38px] items-center justify-center gap-2 rounded-lg text-xs font-medium transition-all ${
                   settings.textAlign === 'justify'
                     ? 'bg-paper-elevated text-paper-accent shadow-warm'
                     : 'text-paper-muted hover:text-paper-text'
@@ -360,7 +398,7 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
               <button
                 type="button"
                 onClick={() => onUpdate({ textAlign: 'left' })}
-                className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-medium transition-all ${
+                className={`flex min-h-[38px] items-center justify-center gap-2 rounded-lg text-xs font-medium transition-all ${
                   settings.textAlign === 'left'
                     ? 'bg-paper-elevated text-paper-accent shadow-warm'
                     : 'text-paper-muted hover:text-paper-text'
@@ -372,8 +410,14 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
             </div>
           </div>
 
-          {/* 4. Кастомные тактильные тумблеры вместо браузерных чекбоксов */}
+          {/* Тумблеры типографики и режима концентрации */}
           <div className="border-t border-paper-border pt-2">
+            <ToggleSwitch
+              label="Линейка чтения (режим фокуса)"
+              description="Мягко приглушает соседние абзацы"
+              checked={settings.focusMode}
+              onChange={(val) => onUpdate({ focusMode: val })}
+            />
             <ToggleSwitch
               label="Книжные переносы слов"
               checked={settings.hyphens}
@@ -384,6 +428,13 @@ export const ReaderSettingsPopover: React.FC<ReaderSettingsPopoverProps> = ({
               checked={settings.dropCap}
               onChange={(val) => onUpdate({ dropCap: val })}
             />
+            {settings.readingMode === 'scroll' && (
+              <ToggleSwitch
+                label="Бумажные страницы на полях"
+                checked={settings.paperPageMarkers}
+                onChange={(val) => onUpdate({ paperPageMarkers: val })}
+              />
+            )}
           </div>
         </div>
       )}

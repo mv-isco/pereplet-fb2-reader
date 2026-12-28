@@ -1,11 +1,12 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Check, Copy, ImageDown, MessageSquarePlus, X } from 'lucide-react';
+import { BookA, Check, Copy, ImageDown, MessageSquarePlus, X } from 'lucide-react';
 import { HighlightColor } from '../types/book';
 
 interface SelectionToolbarProps {
   selectedText: string;
   rect: DOMRect;
   onSaveHighlight: (color: HighlightColor, note?: string) => void;
+  onLookupWord: () => void;
   onCopyQuote: () => void;
   onDownloadCard: () => void;
   onDismiss: () => void;
@@ -35,6 +36,7 @@ const MARKERS: { id: HighlightColor; label: string; bg: string; ring: string }[]
 export const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   rect,
   onSaveHighlight,
+  onLookupWord,
   onCopyQuote,
   onDownloadCard,
   onDismiss,
@@ -98,6 +100,18 @@ export const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              onLookupWord();
+            }}
+            title="Толковый словарь и перевод"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-paper-text transition-colors hover:bg-paper-hover"
+          >
+            <BookA className="h-3.5 w-3.5 text-paper-accent" />
+            <span className="hidden sm:inline">Словарь</span>
+          </button>
 
           <button
             type="button"

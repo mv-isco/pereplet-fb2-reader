@@ -20,6 +20,10 @@ export type BookshelfSort = 'recent' | 'title' | 'author';
 
 export type LibraryFilter = 'all' | 'reading' | 'new' | 'finished';
 
+export type LibraryViewMode = 'grid' | 'list';
+
+export type BookFormat = 'fb2' | 'epub' | 'txt';
+
 export type HighlightColor = 'amber' | 'sage' | 'terracotta';
 
 export interface ReaderSettings {
@@ -33,6 +37,12 @@ export interface ReaderSettings {
   dropCap: boolean;
   readingMode: ReadingMode;
   twoPageSpread: boolean;
+  chapterPageBreak: boolean;
+  paperPageMarkers: boolean;
+  warmthLevel: number; // 0..60
+  autoNightTheme: boolean;
+  focusMode: boolean;
+  libraryViewMode: LibraryViewMode;
 }
 
 export type InlineNode =
@@ -166,6 +176,8 @@ export interface BookMeta {
   id: string;
   title: string;
   author: string;
+  format?: BookFormat;
+  shelves?: string[];
   sequenceName?: string;
   sequenceNumber?: string;
   annotation?: string;
@@ -244,6 +256,7 @@ export interface LibraryBackupPayload {
     currentBlockIndex: number;
     currentSectionId?: string;
     currentSectionTitle?: string;
+    shelves?: string[];
   }[];
   bookmarks: (Omit<BookmarkItem, 'bookId'> & { bookTitle: string; bookAuthor: string })[];
   highlights: (Omit<HighlightItem, 'bookId'> & { bookTitle: string; bookAuthor: string })[];

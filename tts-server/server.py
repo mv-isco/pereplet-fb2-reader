@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Гибридный аудиосервер живой русской озвучки для читалки «Переплёт» (порт 5174):
+Гибридный аудиосервер живой русской озвучки для читалки «Лампа» (порт 5174):
 1. Онлайн HD (Edge Neural Cloud): Дмитрий, Светлана и мультиязычные голоса —
    чтение целых абзацев единым живым дыханием без искусственных SSML-разрывов и без лимитов.
 2. Локальный RTX GPU (F5-TTS Russian v2 + RUAccent): диффузионное клонирование живых
@@ -194,7 +194,7 @@ def _ensure_f5_loaded() -> None:
     from vocos.feature_extractors import EncodecFeatures
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    print(f"[Переплёт GPU TTS] Загрузка F5-TTS Russian v2 + RUAccent на {device}...", flush=True)
+    print(f"[Лампа GPU TTS] Загрузка F5-TTS Russian v2 + RUAccent на {device}...", flush=True)
 
     ckpt_path = hf_hub_download(repo_id=MODEL_REPO, filename=MODEL_CKPT_FILE, cache_dir=str(HF_CACHE_DIR))
     vocab_path = hf_hub_download(repo_id=MODEL_REPO, filename=MODEL_VOCAB_FILE, cache_dir=str(HF_CACHE_DIR))
@@ -258,7 +258,7 @@ def _ensure_f5_loaded() -> None:
     _F5_STATE["vocoder"] = vocoder
     _F5_STATE["accentizer"] = accentizer
     _F5_STATE["ready"] = True
-    print("[Переплёт GPU TTS] F5-TTS Russian v2 + RUAccent готовы к работе!", flush=True)
+    print("[Лампа GPU TTS] F5-TTS Russian v2 + RUAccent готовы к работе!", flush=True)
 
 
 def _accentize_russian(text: str) -> str:
@@ -453,7 +453,7 @@ class PerepletTtsHandler(BaseHTTPRequestHandler):
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Переплёт TTS — Аудиосервер активен</title>
+  <title>Лампа TTS — Аудиосервер активен</title>
   <style>
     body {{
       margin: 0; min-height: 100vh; display: grid; place-items: center;
@@ -476,11 +476,11 @@ class PerepletTtsHandler(BaseHTTPRequestHandler):
 </head>
 <body>
   <div class="card">
-    <h1>Аудиосервер «Переплёт TTS» работает</h1>
+    <h1>Аудиосервер «Лампа TTS» работает</h1>
     <p>Онлайн-голоса <b>Edge Neural HD</b> (Дмитрий, Светлана): <span class="ok">Подключены</span></p>
     <p>Локальный GPU-движок <b>F5-TTS + RUAccent</b>: <span class="ok">{gpu_status}</span></p>
     <p>Сама читалка книг открывается на порту <b>5173</b>:</p>
-    <a class="btn" href="http://localhost:5173/">Открыть читалку «Переплёт» →</a>
+    <a class="btn" href="http://localhost:5173/">Открыть читалку «Лампа» →</a>
   </div>
 </body>
 </html>""".encode("utf-8")
@@ -571,12 +571,12 @@ def _background_gpu_warmup() -> None:
             _ensure_f5_loaded()
             _load_and_prepare_reference("baritone")
     except Exception as warm_exc:
-        print(f"[Переплёт GPU TTS] Фоновый прогрев пропущен: {warm_exc}", file=sys.stderr, flush=True)
+        print(f"[Лампа GPU TTS] Фоновый прогрев пропущен: {warm_exc}", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":
     print(
-        f"[Переплёт TTS] Сервер живой озвучки запущен: http://{HOST}:{PORT} "
+        f"[Лампа TTS] Сервер живой озвучки запущен: http://{HOST}:{PORT} "
         f"(Edge Neural HD: ON | CUDA GPU: {GPU_DEVICE_NAME or 'OFF'})",
         flush=True,
     )

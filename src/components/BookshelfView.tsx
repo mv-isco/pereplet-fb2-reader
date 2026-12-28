@@ -191,13 +191,27 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
       {/* Издательская шапка */}
       <header className="sticky top-0 z-30 border-b border-paper-border bg-paper-bg/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-8 sm:py-4">
-          <div className="flex items-baseline gap-3">
-            <h1 className="font-literata text-2xl font-semibold tracking-[-0.02em] text-paper-text sm:text-[26px]">
-              Переплёт
-            </h1>
-            <span className="hidden text-xs text-paper-muted sm:inline">
-              {pluralizeBooks(books.length)}
-            </span>
+          <div className="flex items-center gap-3">
+            <img
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt="Лампа — FB2 Reader"
+              width={42}
+              height={42}
+              className="h-10 w-10 shrink-0 rounded-xl shadow-warm sm:h-11 sm:w-11"
+            />
+            <div className="flex flex-col">
+              <div className="flex items-baseline gap-2.5">
+                <h1 className="font-literata text-xl font-semibold leading-tight tracking-[0.05em] text-paper-text sm:text-[23px]">
+                  ЛАМПА
+                </h1>
+                <span className="hidden text-xs text-paper-muted sm:inline">
+                  · {pluralizeBooks(books.length)}
+                </span>
+              </div>
+              <span className="text-[10px] font-medium tracking-[0.18em] text-paper-muted">
+                FB2 READER
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -331,10 +345,14 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
           </div>
         ) : books.length === 0 ? (
           <div className="mx-auto my-8 max-w-xl rounded-3xl border border-paper-border bg-paper-panel/75 p-8 text-center shadow-warm sm:p-12">
-            <p className="font-literata text-xs italic tracking-wide text-paper-accent">
-              Домашнее собрание
-            </p>
-            <h2 className="mt-2 font-literata text-2xl font-semibold text-paper-text">
+            <img
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt=""
+              width={64}
+              height={64}
+              className="mx-auto mb-4 h-16 w-16 rounded-2xl shadow-warm"
+            />
+            <h2 className="font-literata text-2xl font-semibold text-paper-text">
               Поставьте первую книгу на полку
             </h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-paper-muted">

@@ -101,7 +101,7 @@ export function downloadQuoteCardPng(options: {
     .replace(/[^a-zа-яё0-9]+/gi, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 32);
-  link.download = `цитата-${slug || 'переплет'}.png`;
+  link.download = `цитата-${slug || 'лампа'}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
@@ -116,7 +116,7 @@ export function downloadHighlightsMarkdown(
   const lines: string[] = [
     `# ${book.title}`,
     `**Автор:** ${book.author}`,
-    `*Конспект экспортирован из читалки «Переплёт»*`,
+    `*Конспект экспортирован из читалки «Лампа»*`,
     '',
     '---',
     '',
